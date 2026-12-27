@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 258" width="1040" height="258" role="img" aria-labelledby="title">
+  <title id="title">YouTube Técnico · SOAA Academic Center</title>
+  <rect width="1040" height="258" rx="26" fill="#0b1324"/>
+  <g font-family="Segoe UI, Arial, sans-serif" fill="#f5f7ff">
+    <defs><linearGradient id="sky" x2="1" y2="1"><stop stop-color="#5144b8"/><stop offset="1" stop-color="#242650"/></linearGradient></defs>
+    <path d="M620 258Q808 215 933 0H1014Q1040 0 1040 26V232Q1040 258 1014 258Z" fill="#171f3d"/>
+    <rect x="44" y="49" width="160" height="160" rx="42" fill="url(#sky)" stroke="#948cff" stroke-width="3"/>
+    <path d="M107 85L158 116 107 147Z" fill="#fff"/>
+    <path d="M74 169H174" stroke="#9b98be" stroke-width="6" stroke-linecap="round"/>
+    <path d="M74 169H135" stroke="#34d9ed" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="135" cy="169" r="8" fill="#34d9ed"/>
+    <text x="246" y="77" font-size="18" font-weight="700" letter-spacing="4" fill="#54dfec">SOAA ACADEMIC CENTER</text>
+    <text x="242" y="146" font-size="62" font-weight="700">YouTube Técnico</text>
+    <text x="245" y="191" font-size="24" fill="#c8d4ed">Da aula no navegador à sua trilha de estudos.</text>
+    <g transform="translate(910 125) rotate(-25)" fill="none" stroke="#524c98" stroke-width="2">
+      <ellipse rx="109" ry="54"/><ellipse rx="54" ry="105"/>
+      <circle r="29" fill="#272957" stroke="#9288ff" stroke-width="5"/>
+      <circle r="9" fill="#34d9ed" stroke="none"/><circle cx="109" r="8" fill="#ffca76"/><circle cy="-105" r="8" fill="#ff6682"/><circle cx="-109" r="7" fill="#34d9ed"/>
+    </g>
+  </g>
+</svg>

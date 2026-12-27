@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 250" width="1040" height="250" role="img" aria-labelledby="title">
+  <title id="title">Exemplo de sessão de Eletrônica, da escolha da aula à revisão no SOAA</title>
+  <rect width="1040" height="250" rx="26" fill="#0b1324"/>
+  <g font-family="Segoe UI, Arial, sans-serif" fill="#f5f7ff">
+    <text x="36" y="43" font-size="17" letter-spacing="3" fill="#c1cbe5">EXEMPLO DE SESSÃO   /   ELETRÔNICA</text>
+    <path d="M57 88H980" stroke="#394364" stroke-width="3"/>
+    <g transform="translate(36 88)">
+      <circle cx="21" r="20" fill="#34d9ed"/><text x="21" y="7" text-anchor="middle" font-size="20" font-weight="bold" fill="#0b1324">1</text>
+      <text y="64" font-size="25" font-weight="bold">Escolha a aula</text>
+      <text y="99" font-size="20" fill="#c8d4ed">MIT 6.002 · Circuitos</text>
+      <text y="126" font-size="20" fill="#c8d4ed">e Eletrônica</text>
+    </g>
+    <g transform="translate(365 88)">
+      <circle cx="21" r="20" fill="#b0a6ff"/><text x="21" y="7" text-anchor="middle" font-size="20" font-weight="bold" fill="#0b1324">2</text>
+      <text y="64" font-size="25" font-weight="bold">Registre a dúvida</text>
+      <text y="99" font-size="20" fill="#c8d4ed">08:12 · Por que a corrente</text>
+      <text y="126" font-size="20" fill="#c8d4ed">se divide neste nó?</text>
+    </g>
+    <g transform="translate(694 88)">
+      <circle cx="21" r="20" fill="#ffca76"/><text x="21" y="7" text-anchor="middle" font-size="20" font-weight="bold" fill="#0b1324">3</text>
+      <text y="64" font-size="25" font-weight="bold">Retome no SOAA</text>
+      <text y="99" font-size="20" fill="#c8d4ed">Reveja o trecho e resolva</text>
+      <text y="126" font-size="20" fill="#c8d4ed">o circuito no papel.</text>
+    </g>
+  </g>
+</svg>
