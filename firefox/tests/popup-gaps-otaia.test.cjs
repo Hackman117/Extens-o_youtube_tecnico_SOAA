@@ -423,9 +423,16 @@ describe("popup.js da extensão Firefox — lacunas (otaia)", () => {
     await settle();
     el("enable-current-site").click();
     await settle();
-    assert.deepEqual(local.permissionRequests.map((pedido) => pedido.origins.join("+")), ["file:///*"]);
-    assert.deepEqual(Array.from(local.scripts.at(-1).files), ["content-docs.js", "content-pdf.js"]);
-    assert.equal(el("enable-current-site").textContent, "Acompanhamento ativado neste site");
+    if (path.basename(root) === "chromium-edge") {
+      assert.equal(local.scripts.length, 0);
+      assert.equal(local.runtimeCalls.some(m => m.url?.endsWith("/pdf/register")), false);
+      assert.match(local.createdTabs.at(-1).url, /pdf-reader\.html/);
+      assert.equal(el("reading-tools").hidden, true);
+    } else {
+      assert.deepEqual(local.permissionRequests.map((pedido) => pedido.origins.join("+")), ["file:///*"]);
+      assert.deepEqual(Array.from(local.scripts.at(-1).files), ["content-docs.js", "content-pdf.js"]);
+      assert.equal(el("enable-current-site").textContent, "Acompanhamento ativado neste site");
+    }
     assert.equal(el("enable-current-site").disabled, false);
     local.window.close();
     dom = undefined;

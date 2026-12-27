@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Leitor de PDF · SOAA</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111824;color:#e8eef8;font:15px system-ui}
+header{position:sticky;top:0;background:#182335;padding:12px 4vw;border-bottom:1px solid #41516a}
+nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button,input,label{font:inherit;border:1px solid #576b8b;background:#23324a;color:inherit;padding:7px 12px;border-radius:7px}
+label,button{cursor:pointer}button:disabled{opacity:.5;cursor:default}input{width:95px}
+button:hover,label:hover{border-color:#4be1df}strong{color:#4be1df;margin-right:auto}
+#status{font-size:14px;color:#bfcee3;margin:9px 0 0}progress{width:100%;height:5px;accent-color:#47dad8}
+canvas{display:block;margin:16px auto;background:white;max-width:98%;height:auto}
+main{text-align:center;margin:12vh auto;max-width:570px;padding:20px;line-height:1.6}
+[hidden]{display:none!important}#name{max-width:36vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+</style>
+</head>
+<body>
+<header>
+<nav aria-label="Leitura">
+<strong id="name">SOAA · Leitor de PDF</strong>
+<button id="choose">Escolher PDF</button><input id="file" type="file" accept=".pdf,application/pdf" hidden>
+<button id="prev" disabled>← Anterior</button>
+<span>Página <input id="page" type="number" min="1" aria-label="Página" disabled> de <span id="total">—</span></span>
+<button id="next" disabled>Próxima →</button>
+<button id="mark" disabled>Marcar leitura</button>
+</nav>
+<progress id="progress" value="0" max="1"></progress>
+<p id="status" role="status">Escolha um PDF para iniciar.</p>
+</header>
+<main id="intro"><h1>Continue de onde parou</h1>
+<p>Escolha o PDF e informe a página atual. Use Enter para ir até ela, ou as setas ← e → para mudar de página. O leitor registra cada mudança.</p>
+<p>O arquivo permanece no computador. O SOAA recebe a identificação do documento e a posição de leitura.</p></main>
+<canvas hidden id="sheet" aria-label="Página do PDF"></canvas>
+<script src="compat.js"></script>
+<script type="module" src="pdf-reader.js"></script>
+</body></html>

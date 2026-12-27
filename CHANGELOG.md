@@ -8,3 +8,9 @@ Compatível com o [importador do SOAA a partir de 2875443](https://github.com/Ha
 - O JSON v2 inclui seedVersion 1 na trilha e sourcePlaylistIds por vídeo. Uma nova trilha começa sem progresso. Ao atualizar, o SOAA preserva o histórico local e arquiva as aulas removidas.
 - A extensão verifica se a seleção mudou desde a prévia. Chrome e Edge podem mudar a ordem das propriedades no armazenamento. Essa mudança não gera mais um falso conflito entre abas.
 - Os testes de PDF agora aguardam a mensagem de registro antes de validar seus campos.
+
+## Leitura de PDFs e páginas com rolagem interna
+
+- O [leitor local para Chrome e Edge](chromium-edge/README.md) registra a página exibida e permite retomar sem depender do visualizador nativo.
+- Marcar leitura, Topo e retomada acompanham a janela ou o painel de conteúdo. A barra indica o percentual e o botão mostra o resultado do envio.
+- A fila mantém a última posição para a mesma origem e o mesmo contexto de estudo, preservando as notas.

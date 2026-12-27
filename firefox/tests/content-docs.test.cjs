@@ -306,3 +306,22 @@ describe("content script de documentação da extensão Firefox", () => {
     assert.equal(youtube.messages.length, 0);
   });
 });
+
+it("acompanha o painel de leitura interno e ignora uma barra lateral", async () => {
+  const runtime = loadScript({savedBookmark:{scrollY:650}});
+  await flushPromises();
+  const panel = {scrollHeight:2200,clientHeight:600,scrollTop:800,
+    matches:()=>false,closest:()=>null,scrollTo({top}){this.scrollTop=top;}};
+  runtime.documentListeners.get("scroll").callback({target:panel});
+  const [host,banner] = runtime.elements;
+  assert.equal(host._shadow.progressBar.style.width,"50%");
+  runtime.documentListeners.get("scroll").callback({target:{...panel,scrollTop:12,closest:()=>true}});
+  host._shadow.getElementById("mark").click();
+  assert.equal(runtime.messages.at(-1).payload.scrollPosition,800);
+  host._shadow.getElementById("top").click();
+  assert.equal(panel.scrollTop,0);
+  banner._shadow.getElementById("continue").click();
+  assert.equal(panel.scrollTop,650);
+  sendToListener(runtime.messageListeners[0], {type:"soaa:docs:scroll-to",scrollY:300});
+  assert.equal(panel.scrollTop,300);
+});

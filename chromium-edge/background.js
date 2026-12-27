@@ -37,7 +37,7 @@ async function studySend(type, payload) {
   const { extensionDemoEnabled = false } = await browser.storage.local.get("extensionDemoEnabled");
   if (extensionDemoEnabled) return { ok: true, demo: true };
   const queueKey = "studyRetryQueue";
-  const { [queueKey]: current = [] } = await browser.storage.local.get(queueKey);
+  const { [queueKey]: queued = [] } = await browser.storage.local.get(queueKey);
   const endpoint = type === "soaa:study:associate" ? `${STUDY_API}/associate`
     : type === "soaa:study:progress" ? `${STUDY_API}/video-progress`
     : type === "soaa:study:bookmark" ? `${STUDY_API}/doc-bookmark`
@@ -67,6 +67,14 @@ async function studySend(type, payload) {
       roadmapId: payload.roadmapId ?? extensionStudyContext.roadmapId ?? null,
       roadmapNodeId: payload.roadmapNodeId ?? extensionStudyContext.roadmapNodeId ?? null };
   }
+  // Uma posição antiga reenviada após o próximo sucesso faria a leitura retroceder.
+  const reading = type === "soaa:study:pdf-register" || type === "soaa:study:doc-progress";
+  const source = payload.sourceUrl || payload.url;
+  const current = reading && source ? queued.filter(item =>
+    item.endpoint !== endpoint || (item.payload?.sourceUrl || item.payload?.url) !== source ||
+    ["subjectId", "courseId", "roadmapId", "roadmapNodeId"].some(key =>
+      (item.payload?.[key] ?? null) !== (payload[key] ?? null))
+  ) : queued;
   try {
     const { settings = {} } = await browser.storage.local.get("settings");
     if (!settings.soaaToken) throw new Error("Conecte a extensão ao SOAA nas opções usando o código temporário.");
@@ -75,7 +83,7 @@ async function studySend(type, payload) {
     });
     if (!response.ok) throw new Error(`SOAA HTTP ${response.status}`);
     const responseData = await response.json().catch(() => ({}));
-    if (current.length) await flushStudyQueue(current);
+    if (queued.length) await flushStudyQueue(current);
     return { ok: true, ...responseData };
   } catch (error) {
     const queue = [...current, { endpoint, payload, createdAt: Date.now() }].slice(-500);

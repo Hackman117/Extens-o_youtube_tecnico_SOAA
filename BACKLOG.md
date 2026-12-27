@@ -101,3 +101,10 @@ TrackMyCourse foi avaliado como referência de produto. Não copiamos seu códig
 - O recorte de seed.js em cada navegador atingiu 100% das linhas, funções e ramificações. O runner Node não mediu statements.
 - O SOAA passou em 22 testes de interface e importação e 3 testes Rust com SQLite. O TypeScript passou sem erros. A cobertura Rust não foi medida.
 - Consulte o [histórico](CHANGELOG.md) para identificar a versão compatível do aplicativo.
+
+## Leitura de PDFs locais e sites
+
+- [x] Chrome 159 e Edge 159 em perfis temporários. Abrir PDF sintético de 413 páginas, digitar 33, avançar pela roda do mouse e reabrir na 34. Conferir a fila offline apenas com a última posição e sem gravação inicial da página 1.
+- [x] Nos mesmos navegadores, simular o envio ao SOAA em páginas com rolagem da janela e painel interno. Conferir barra em 50%, marcação em 800 px, topo e retomada em 600 px.
+- [x] Suíte conjunta com 697 testes aprovados e caso adicional do leitor aprovado separadamente, incluindo página inválida, falha de renderização e modo demo.
+- [ ] Confirmar o envio para o SOAA Desktop conectado com o documento do usuário. O teste local usou dados sintéticos.

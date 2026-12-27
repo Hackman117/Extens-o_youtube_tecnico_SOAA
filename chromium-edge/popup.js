@@ -322,8 +322,13 @@ async function setupStudyPanel() {
   let metadata = null;
 
   if (tab?.id) {
-    let pdfMetadata = await browser.tabs.sendMessage(tab.id, { type: "soaa:pdf:metadata" }).catch(() => null);
-    if (!pdfMetadata?.isPdf && /\.pdf(?:$|[?#])/i.test(tab.url || "")) {
+    const localPdf = /^file:.*\.pdf(?:$|[?#])/i.test(tab.url || "");
+    if (localPdf) {
+      document.getElementById("enable-current-site").textContent = "Acompanhar PDF no leitor SOAA";
+      document.getElementById("page-kind").textContent = "PDF local · o leitor do navegador não informa a página.";
+    }
+    let pdfMetadata = localPdf ? null : await browser.tabs.sendMessage(tab.id, { type: "soaa:pdf:metadata" }).catch(() => null);
+    if (!localPdf && !pdfMetadata?.isPdf && /\.pdf(?:$|[?#])/i.test(tab.url || "")) {
       try {
         await browser.scripting.executeScript({ target: { tabId: tab.id }, files: ["content-pdf.js"] });
         pdfMetadata = await browser.tabs.sendMessage(tab.id, { type: "soaa:pdf:metadata" }).catch(() => null);
@@ -717,6 +722,7 @@ async function init() {
   els.send.addEventListener("click", () => void sendToApp());
   els.openLibrary.addEventListener("click", () => void openPage("library.html"));
   els.openPlayer.addEventListener("click", () => void openPage("player.html"));
+  document.getElementById("open-pdf-reader").addEventListener("click", () => browser.tabs.create({url:"pdf-reader.html"}));
   els.openOptions.addEventListener("click", () => void openPage("options.html"));
   document.getElementById("enable-current-site")?.addEventListener("click", async (event) => {
     const button = event.currentTarget;
@@ -725,6 +731,11 @@ async function init() {
       const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
       const url = new URL(tab.url);
       if (!["http:", "https:", "file:"].includes(url.protocol)) throw new Error("O navegador protege esta página e não permite injeção.");
+      if (url.protocol === "file:" && /\.pdf$/i.test(url.pathname)) {
+        await browser.tabs.create({ url: "pdf-reader.html#tab=" + tab.id });
+        window.close();
+        return;
+      }
       const origin = url.protocol === "file:" ? "file:///*" : `${url.origin}/*`;
       const granted = await browser.permissions.request({ origins: [origin] });
       if (!granted) throw new Error("A permissão do site não foi concedida.");

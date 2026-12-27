@@ -602,3 +602,18 @@ describe("background Firefox · ponte local-first e fila de retransmissão", () 
     assert.equal(commandFailure.state.lastCapture, undefined);
   });
 });
+
+it("mantém apenas a posição mais recente do PDF ou artigo sem apagar notas", async () => {
+  for (const type of ["soaa:study:pdf-register","soaa:study:doc-progress"]) {
+    const app = loadBackground({responses:[{ok:true},{ok:true}]});
+    const position = (page) => send(app,{type,payload:{url:"file:///livro.pdf",sourceUrl:"file:///livro.pdf",currentPage:page,scrollPosition:page}});
+    await position(33);
+    await send(app,{type:"soaa:study:pdf-note",payload:{sourceUrl:"file:///livro.pdf",content:"nota"}});
+    await position(34);
+    assert.equal(app.state.studyRetryQueue.length,2);
+    app.state.settings={soaaToken:"test"};
+    await position(35);
+    assert.equal(app.requests.length,2);
+    assert.equal(app.state.studyRetryQueue.length,0);
+  }
+});

@@ -4,7 +4,18 @@
 
 A extensão grava posição de rolagem de páginas web e checkpoints de PDFs em leitores acessíveis, incluindo página atual e anotações vinculadas ao curso/matéria no SQLite local do SOAA. A fila da extensão mantém os envios até o SOAA voltar a responder.
 
-Visualizadores internos protegidos do Chrome/Edge não permitem que extensões leiam o documento. Para PDFs locais, ative **Permitir acesso a URLs de arquivo** na página de extensões. Se o navegador abrir o arquivo no visualizador interno isolado, use um leitor web acessível para rastreamento automático.
+### PDF local no Edge ou Chrome
+
+1. Abra a extensão e clique em **Abrir PDF local no leitor SOAA**. Se a aba do arquivo for identificada, você também pode usar **Acompanhar PDF no leitor SOAA**.
+2. Escolha o PDF se ele não abrir automaticamente. O seletor dispensa permissão geral de acesso aos arquivos.
+3. Na primeira leitura, digite a página em que parou e pressione Enter. O visualizador nativo não comunica o número atual. A abertura do documento sozinha não grava a página 1.
+4. Use **Anterior**, **Próxima**, as setas esquerda e direita ou role além da borda da página. Para retomar, abra o mesmo arquivo novamente no leitor da extensão e no mesmo perfil.
+
+O leitor usa PDF.js 6.5.438, distribuído localmente sob [Apache 2.0](vendor/pdfjs/LICENSE). O PDF permanece no aparelho. O navegador guarda a posição pelo hash do arquivo. O SOAA recebe o nome, o identificador, a página e o total. Ao abrir a partir de uma aba com acesso permitido, o identificador inclui o caminho local. Pelo seletor, o leitor usa uma referência local baseada no conteúdo. A visualização é por página, sem os recursos de edição do visualizador nativo.
+
+### Documentação
+
+A barra acompanha a janela ou o painel principal rolável, ignorando menus laterais. Use **Marcar leitura** para salvar a posição. **Na fila** indica que o SOAA ainda não confirmou o recebimento. Em páginas com conteúdo dentro de um iframe de outra origem, abra o documento diretamente.
 
 O acompanhamento inicia nos domínios de documentação listados no manifesto. Para outro site, abra o popup e escolha **Ativar acompanhamento neste site**; a extensão solicita permissão opcional para aquele domínio e injeta os scripts na aba atual. URL/título e posição são sincronizados; texto só é enviado após captura explícita.
 
