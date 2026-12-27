@@ -80,8 +80,9 @@ Os testes em `qa/ink.test.cjs` usam perfis temporários e eventos simulados. Ele
 - [x] Habilitar captura de ponteiro com mouse, toque e caneta digitalizadora no Edge; reservar pointer capture durante o traço.
 - [x] Selecionar instrumento **Caneta** ou **Marca-texto** e cor antes de escrever. O marca-texto é largo e translúcido; a caneta mantém traço opaco.
 - [x] Mostrar os controles do instrumento e da cor e manter a escolha ao trocar de página na sessão atual.
+- [x] Manter instrumento e cor por arquivo ao fechar e reabrir o leitor; no modo demo, a preferência permanece somente na sessão.
 - [x] Salvar e restaurar traços por hash do arquivo e número físico da página, mantendo compatibilidade com anotações antigas sem modo de instrumento.
-- [ ] Manter instrumento e cor escolhidos ao fechar e reabrir o leitor.
+- [x] Manter instrumento e cor escolhidos ao fechar e reabrir o leitor, com armazenamento local por hash do PDF e preferência de demonstração volátil.
 - [ ] Mostrar erro claro quando o navegador bloquear armazenamento ou a ponte local do SOAA não responder; preservar o rascunho para nova tentativa.
 - [ ] Testar caneta, marca-texto, cor e persistência em páginas com dimensões diferentes e com PDF grande no Edge real.
 

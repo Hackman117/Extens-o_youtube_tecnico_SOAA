@@ -1,7 +1,9 @@
 import { getDocument, GlobalWorkerOptions } from "./vendor/pdfjs/pdf.min.mjs";
+import "./pdf-tool-settings.js";
 
 GlobalWorkerOptions.workerSrc = browser.runtime.getURL("vendor/pdfjs/pdf.worker.min.mjs");
 const ink = globalThis.SoaaPdfInk;
+const toolSettings = globalThis.SoaaPdfToolSettings;
 const el = id => document.getElementById(id);
 const status = text => { el("status").textContent = text; };
 let book, current = 0, pending = false;
@@ -11,6 +13,7 @@ let activeStroke = null;
 let inkEnabled = false;
 let inkDirty = false;
 const undo = [], redo = [];
+const demoToolPreferences = new Map();
 function inkControls() {
   const locked = pending || !book || !!activeStroke;
   el("ink-width").disabled = locked;
@@ -183,6 +186,15 @@ async function saveInk() {
   }
 }
 
+async function saveToolPreferences() {
+  if (!book) return;
+  const result = await toolSettings.save(browser.storage,book.key.slice(9),{
+    mode:el("ink-mode").value,color:el("ink-color").value
+  },book.demo,demoToolPreferences);
+  if (result === "failed") status("Não foi possível salvar as ferramentas. A escolha atual continua ativa nesta sessão.");
+  else if (result === "demo-changed") status("O modo de estudo mudou. Reabra o documento para salvar as ferramentas.");
+}
+
 function save() {
   const item = book;
   const position = current;
@@ -277,6 +289,9 @@ async function openPdf(buffer, name, url, initial) {
     try {
       const state = await browser.storage.local.get([book.insertKey,"extensionDemoEnabled"]);
       book.demo = !!state.extensionDemoEnabled;
+      const preferences = await toolSettings.load(browser.storage,book.key.slice(9),book.demo,demoToolPreferences);
+      el("ink-mode").value = preferences.mode;
+      el("ink-color").value = preferences.color;
       book.sequence = SoaaPdfPages.buildPdfPageSequence(doc.numPages,book.demo ? [] : state[book.insertKey]);
       book.pagesReady = true;
     } catch { book.pagesReady = false; }
@@ -345,6 +360,8 @@ el("ink-toggle").onclick = () => {
   el("ink-overlay").classList.toggle("active", inkEnabled);
   status(inkEnabled ? "Caneta ativada. Escreva sobre a página e depois salve a anotação." : "Caneta desativada.");
 };
+el("ink-mode").onchange = () => { void saveToolPreferences(); };
+el("ink-color").onchange = () => { void saveToolPreferences(); };
 el("ink-undo").onclick = () => restoreInk(undo, redo);
 el("ink-redo").onclick = () => restoreInk(redo, undo);
 el("ink-clear").onclick = () => {
