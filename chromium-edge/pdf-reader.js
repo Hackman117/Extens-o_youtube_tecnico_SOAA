@@ -320,6 +320,12 @@ function failed() {
   controls(false);
   status("Escolha o PDF no computador. Verifique se o arquivo está disponível localmente e se a senha está correta.");
 }
+globalThis.pdfRecent?.connect(async (buffer,name,page) => {
+  if (pending || !leaveInk()) return;
+  try {
+    await openPdf(buffer,name,undefined,page);
+  } catch { failed(); }
+});
 el("choose").onclick = () => el("file").click();
 el("file").onchange = async event => {
   const file = event.target.files[0];

@@ -44,6 +44,10 @@ Abra o painel na página da aula para consultar o contexto do SOAA sem trocar de
 
 ### Leitura de PDF no Edge e Chrome
 
+**PDFs recentes** reúne as últimas leituras locais e as registradas no SOAA Desktop atualizado. Use **Guardar cópia do PDF atual** para retomar sem selecionar o arquivo de novo neste perfil. Para registrar a leitura no SOAA, mude de página ou clique em **Marcar leitura**. O PDF não é enviado ao aplicativo.
+
+As folhas inseridas aparecem em verde, por exemplo **26 · Extra 1**. Escolha **Imagem** ou cole uma captura. Use **Editar imagens** para posicionar e redimensionar, depois **Anotar** para escrever por cima. É possível imprimir ou salvar em PNG a página atual. Consulte os [requisitos e limites do editor](PDF-READER.md).
+
 O leitor local da extensão usa PDF.js para abrir PDFs pelo seletor **Escolher PDF**, salvar a última página e retomar a leitura. A ferramenta **Caneta** registra traços em uma camada transparente por página; também é possível selecionar a cor e alternar para **Marca-texto**, com traço mais largo e translúcido. O cabeçalho permanece visível ao rolar. O arquivo original não é modificado. Para PDFs abertos no visualizador nativo do navegador, use a opção de abrir no leitor SOAA, pois o Edge não permite que a extensão leia ou altere diretamente a interface interna do visualizador.
 
 Use **Preencher largura** para ocupar todo o espaço entre as laterais ou **Página inteira** para ver a folha completa. À esquerda, **Adicionar página** cria uma folha de resolução logo após a atual. Salve as notas e a tinta separadamente. O caderno fica no perfil local do navegador e preserva a numeração original do PDF para o SOAA.

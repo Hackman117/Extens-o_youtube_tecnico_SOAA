@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## Leitor PDF · páginas extras, imagens e histórico
+
+- Folhas extras verdes com numeração por página original, papel pautado e quadriculado. Camada de imagens independente da tinta, exportação PNG e impressão da página atual.
+- PDFs recentes reúne o histórico local e a consulta autenticada do SOAA. Uma cópia opcional no navegador permite retomar sem escolher o arquivo novamente.
+
 ## TrackMyCourse · primeira integração
 
 - Firefox e Chromium importam e exportam backups v1. O painel distingue posição, tempo do vídeo e aulas concluídas. A biblioteca abre a última aula indicada no backup. Limpar dados remove os pontos locais.

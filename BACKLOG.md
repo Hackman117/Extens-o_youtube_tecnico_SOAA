@@ -1,5 +1,11 @@
 # Backlog da extensão SOAA
 
+## Caderno PDF e integração com o SOAA
+
+- [x] Diferenciar extras em verde. Inserir, posicionar, redimensionar, remover e restaurar imagens sob a tinta. Adicionar pauta, grade e saída da página atual.
+- [x] Consultar o histórico da extensão e do SOAA por hash, guardar cópia opcional e reabrir na página original.
+- [ ] Validar com o Desktop pareado. Implementar backup completo, exportação multipágina e edição avançada segundo [PDF-READER.md](PDF-READER.md).
+
 Atualizado junto das duas variantes do pacote. Marque como concluído somente com teste ou evidência descrita.
 
 ## Como agentes devem trabalhar

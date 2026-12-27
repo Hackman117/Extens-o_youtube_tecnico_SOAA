@@ -48,6 +48,16 @@
     el("saved-only").setAttribute("aria-pressed", String(filtered));
     const list = el("page-list");
     list.replaceChildren();
+    const counters = new Map();
+    const names = sequence.map(row => {
+      if (!row.id) return "Página " + row.page;
+      const n = (counters.get(row.afterPage) || 0) + 1;
+      counters.set(row.afterPage,n);
+      return row.afterPage + " · Extra " + n;
+    });
+    const origin = el("origin-page");
+    origin.classList.toggle("extra",!!sequence[page-1].id);
+    if (sequence[page-1].id) origin.textContent = names[page-1] + " · adicionada";
     const pages = Array.from({length:total}, (_,i) => i+1).filter(n => !filtered || entries[ref(n)]?.star);
     if (!pages.length) list.textContent = "Use a estrela para favoritar uma página.";
     const fragment = document.createDocumentFragment();
@@ -58,8 +68,14 @@
       number.textContent = n;
       const label = document.createElement("span");
       const source = sequence[n-1];
-      const title = source.kind === "answer" ? "Resolução · " + source.afterPage : "Página " + source.page;
-      label.textContent = (entries[ref(n)]?.star ? "★ " : "") + (entries[ref(n)]?.note || title);
+      const title = names[n-1];
+      row.classList.toggle("extra",!!source.id);
+      label.textContent = (entries[ref(n)]?.star ? "★ " : "") + title;
+      if (entries[ref(n)]?.note) {
+        const preview = document.createElement("small");
+        preview.textContent = entries[ref(n)].note;
+        label.append(preview);
+      }
       row.title = "Caderno " + n + " · " + title;
       row.append(number, label);
       if (page === n) row.setAttribute("aria-current","page");
@@ -119,11 +135,13 @@
     if (dirty() || busy && page) { event.preventDefault(); event.returnValue = true; }
   });
   globalThis.pdfNotebook = {
-    leave: () => !busy && (!dirty() || confirm("Descartar nota não salva?")),
+    leave: () => !busy && pdfMedia.canLeave() && (!dirty() || confirm("Descartar nota não salva?")),
     async open(book, number, navigate) {
       const token = ++revision;
       lock(true);
       note.value = "";
+      await pdfMedia.open(book,number);
+      await pdfRecent.track(book, number);
       const id = "pdf-notebook:" + book.key.slice(9);
       try {
         const data = await browser.storage.local.get([id,"extensionDemoEnabled"]);

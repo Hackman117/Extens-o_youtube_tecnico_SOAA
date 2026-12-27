@@ -2,6 +2,28 @@
 
 Este documento reúne os requisitos do leitor de PDF para estudo, resolução de questões e provas. A referência de experiência é o OneNote, sem prometer compatibilidade ou recursos que ainda não foram implementados.
 
+## Folhas verdes, imagens e histórico
+
+- [x] O indicador verde **26 · Extra 1** fica entre as páginas originais 26 e 27. O número da esquerda indica a posição no caderno. O rótulo continua visível com notas e favoritas. As folhas seguintes do mesmo trecho são numeradas na ordem em que aparecem. A identidade interna de cada folha permanece estável.
+- [x] No painel direito, use **Imagem** ou cole uma captura com Ctrl+V fora dos campos de texto. São aceitos PNG, JPEG e WebP de até 10 MB. Cada página recebe até dez figuras. O leitor reduz o lado maior a 1.800 pixels e armazena uma cópia PNG local.
+- [x] Clique em **Editar imagens**, escolha a figura, arraste e ajuste **Tamanho**. Clique em **Anotar** para fixar a figura e escrever por cima. A borracha afeta apenas a tinta. Mover uma imagem depois de escrever não move os traços.
+- [x] Remova a figura selecionada ou use **Desfazer imagem**. O histórico de imagens e papel mantém até oito alterações na página ativa. Imagens e pauta são salvas automaticamente no navegador. Tinta e notas têm botões próprios de salvamento.
+- [x] Nas folhas extras, escolha papel branco, pautado ou quadriculado. **Salvar página PNG** combina a página atual, o papel, as imagens e a tinta. **Imprimir página** abre o diálogo do navegador. As notas laterais não fazem parte da composição.
+- [x] **PDFs recentes** mostra título, página física, total e data. **Guardar cópia do PDF atual** grava o documento no IndexedDB do perfil. **Retomar** lê essa cópia. **Excluir cópia** preserva o original e as anotações. Sem cópia guardada, selecione o arquivo novamente. Remover os dados da extensão pode eliminar as cópias e as camadas locais.
+- [x] Mudar de página física ou clicar em **Marcar leitura** envia os metadados pela ponte local existente. Abrir um PDF pela primeira vez não grava página 1 no SOAA automaticamente. A leitura das extras não substitui o progresso físico. O SOAA usa **Biblioteca de materiais → PDFs recentes**. A consulta exige a versão do aplicativo com `GET /api/extension/pdf/recent` e o token pareado. O histórico local continua acessível sem conexão. Consulte `docs/PDFS-RECENTES.md` no repositório do aplicativo.
+
+## Editor completo · próximas entregas
+
+- [ ] **P0 · Preservação.** Fazer backup e restaurar um caderno com folhas, imagens, notas e tinta em outro perfil. Mostrar tamanho, espaço disponível e tratamento de falhas. Testar PDFs protegidos e arquivos grandes.
+- [ ] **P0 · Integração.** Validar com SOAA Desktop real, fila offline e dois perfis. Confirmar antes de transferir arquivos ou imagens para outro destino. Hoje uma cópia guardada no navegador não fica disponível no Desktop.
+- [ ] **P1 · Edição de objetos.** Texto livre sobre a página, fontes e cores, alças de redimensionamento, recorte, rotação, alinhamento, ordem e bloqueio. Desfazer e refazer sem alterar outros objetos.
+- [ ] **P1 · Escrita.** Laço, formas, régua, setas, borracha parcial e agrupamento de tinta com figuras. Validar a MT500 física.
+- [ ] **P1 · Documento.** Pesquisa e seleção de texto, miniaturas, rotação de páginas, mover ou remover extras com recuperação. Exportar um novo PDF multipágina com a ordem do caderno e sem sobrescrever o original.
+- [ ] **P2 · Acessibilidade.** Navegação por teclado, descrição de imagens, OCR local opcional e indicação de PDFs digitalizados. Testar impressão em A4, Carta, retrato e paisagem.
+- [ ] **P2 · Edição do PDF original.** Avaliar biblioteca e licença para formulários, alteração de conteúdo e redação permanente. Cobrir texto com tinta não remove o conteúdo subjacente.
+
+A [referência de imagens do OneNote](https://support.microsoft.com/pt-br/onenote/onenote-help-and-learning/insert-a-picture-on-a-page) orientou a separação entre posicionar a imagem e escrever sobre ela. O leitor usa PDF.js, Canvas e IndexedDB e não exige conta da Microsoft.
+
 ## Área central de leitura
 
 - [x] Cabeçalho de 32 px. O painel esquerdo reúne páginas, favoritas, notas e inserção. O direito reúne os instrumentos de escrita. Os dois podem ser recolhidos independentemente em telas largas.
