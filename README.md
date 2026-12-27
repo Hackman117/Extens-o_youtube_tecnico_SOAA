@@ -46,6 +46,8 @@ Abra o painel na página da aula para consultar o contexto do SOAA sem trocar de
 
 O leitor local da extensão usa PDF.js para abrir PDFs pelo seletor **Escolher PDF**, salvar a última página e retomar a leitura. A ferramenta **Caneta** registra traços em uma camada transparente por página; também é possível selecionar a cor e alternar para **Marca-texto**, com traço mais largo e translúcido. O cabeçalho permanece visível ao rolar. O arquivo original não é modificado. Para PDFs abertos no visualizador nativo do navegador, use a opção de abrir no leitor SOAA, pois o Edge não permite que a extensão leia ou altere diretamente a interface interna do visualizador.
 
+Use **Preencher largura** para ocupar todo o espaço entre as laterais ou **Página inteira** para ver a folha completa. À esquerda, **Adicionar página** cria uma folha de resolução logo após a atual. Salve as notas e a tinta separadamente. O caderno fica no perfil local do navegador e preserva a numeração original do PDF para o SOAA.
+
 No leitor do Edge ou Chrome, clique em **Anotar** para usar caneta com pressão, marca-texto ou borracha de traço. Escolha a espessura, use **Ctrl+Z** e **Ctrl+Y** e clique em **Salvar anotação**. A validação com a MT500 física está pendente.
 
 O plano do leitor com folhas de resposta, notas e modo prova está em [PDF-READER.md](PDF-READER.md).

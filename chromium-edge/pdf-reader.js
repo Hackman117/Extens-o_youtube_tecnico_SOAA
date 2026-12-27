@@ -35,6 +35,7 @@ function restoreInk(from, to) {
   paintInk();
 }
 function leaveInk() {
+  if (globalThis.pdfNotebook?.leave() === false) return false;
   return !activeStroke && (!inkDirty || confirm("Descartar alterações não salvas desta página?"));
 }
 window.addEventListener("beforeunload", event => {
@@ -45,8 +46,9 @@ function controls(locked) {
   pending = locked;
   inkControls();
   el("choose").disabled = locked;
+  el("add-page").disabled = locked || !book || !current || !book.pagesReady;
   el("prev").disabled = locked || current <= 1;
-  el("next").disabled = locked || !book || current >= book.doc.numPages;
+  el("next").disabled = locked || !book || current >= book.sequence.length;
   el("page").disabled = el("mark").disabled = locked || !book;
   el("ink-toggle").disabled = locked || !book;
   el("ink-mode").disabled = el("ink-color").disabled = locked || !book;
@@ -55,13 +57,16 @@ function controls(locked) {
 }
 
 function currentInkKey(page = current) {
-  return book ? ink.pdfInkStorageKey(book.key.replace(/^pdf-page:/, ""), page) : "";
+  const row = book.sequence[page-1];
+  return row.id ? "pdf-answer-ink:" + book.key + ":" + row.id :
+    ink.pdfInkStorageKey(book.key.slice(9), row.page);
 }
 
 async function loadInk(page) {
   const key = currentInkKey(page);
   if (!key) return [];
-  if (book.demoInk?.[page]) return ink.normalizePdfInkStrokes(book.demoInk[page]);
+  if (book.demoInk?.[key]) return ink.normalizePdfInkStrokes(book.demoInk[key]);
+  if (book.demo) return [];
   const stored = await browser.storage.local.get(key);
   return ink.normalizePdfInkStrokes(stored[key]);
 }
@@ -102,7 +107,13 @@ function previewInk() {
   const a = activeStroke;
   ink.drawPdfInk(el("ink-overlay"), a.mode === "eraser" ? a.preview : [...inkStrokes, a]);
 }
+el("pen-only").onclick = () => {
+  const value = el("pen-only").getAttribute("aria-pressed") !== "true";
+  el("pen-only").setAttribute("aria-pressed", String(value));
+  status(value ? "Só caneta ativa. Se a mesa for reconhecida como mouse, desative esta opção." : "Caneta, mouse e toque habilitados.");
+};
 function startInk(event) {
+  if (el("pen-only").getAttribute("aria-pressed") === "true" && event.pointerType !== "pen") return;
   if (!book || !inkEnabled || pending || activeStroke || event.isPrimary === false) return;
   const rubber = event.pointerType === "pen" && (event.button === 5 || !!(event.buttons & 32));
   if (!rubber && event.button !== undefined && event.button !== 0) return;
@@ -136,28 +147,30 @@ async function saveInk() {
   if (!book || !inkDirty) return status("Faça ou limpe um rabisco antes de salvar.");
   const content = ink.serializePdfInk(inkStrokes);
   const snapshot = inkStrokes;
+  const source = book.sequence[current-1];
   const item = book;
   const page = current;
   const key = currentInkKey(page);
   try {
     const { extensionDemoEnabled } = await browser.storage.local.get("extensionDemoEnabled");
+    if (item.pagesReady && item.demo !== !!extensionDemoEnabled) return status("Modo de estudo alterado. Volte ao modo anterior para salvar.");
     if (extensionDemoEnabled) {
       item.demoInk ||= {};
-      item.demoInk[page] = snapshot;
+      item.demoInk[key] = snapshot;
       if (inkStrokes !== snapshot) return;
       inkDirty = false;
       paintInk();
       return status("Modo demo: rabisco mantido só nesta sessão.");
     }
     await browser.storage.local.set({ [key]: snapshot });
-    if (!content) {
+    if (!content || source.id) {
       if (inkStrokes !== snapshot) return;
       inkDirty = false;
       paintInk();
-      return status("Anotação salva só neste navegador. Tamanho acima do limite de sincronização.");
+      return status(source.id ? "Resolução salva neste navegador." : "Anotação salva só neste navegador. Tamanho acima do limite de sincronização.");
     }
     const reply = await browser.runtime.sendMessage({ type: "soaa:study:pdf-note", payload: {
-      sourceUrl: item.meta.sourceUrl, pdfId: item.meta.pdfId ?? null, pageNumber: page, content
+      sourceUrl: item.meta.sourceUrl, pdfId: item.meta.pdfId ?? null, pageNumber: source.page, content
     } });
     if (book !== item || current !== page || snapshot !== inkStrokes) return;
     inkDirty = false;
@@ -172,9 +185,11 @@ async function saveInk() {
 
 function save() {
   const item = book;
-  const page = current;
+  const position = current;
+  const page = item.sequence[position-1].page;
+  if (!page) return status("Folha de resolução local. Use Salvar anotação para guardar a tinta.");
   const payload = {...item.meta, pageNumber:page, currentPage:page, scrollPosition:0};
-  const report = message => { if (book === item && current === page) status(message); };
+  const report = message => { if (book === item && current === position) status(message); };
   report("Salvando página " + page + "…");
   queue = queue.then(async () => {
     const {extensionDemoEnabled} = await browser.storage.local.get("extensionDemoEnabled");
@@ -187,17 +202,18 @@ function save() {
   }).catch(() => report("Não foi possível confirmar o envio. Tente marcar a leitura novamente."));
 }
 
-async function show(page, record=true) {
+async function show(page, record=true, confirmed=false) {
   if (!book || pending) return;
-  if (!Number.isInteger(page) || page < 1 || page > book.doc.numPages) {
+  if (!Number.isInteger(page) || page < 1 || page > book.sequence.length) {
     el("page").value = current;
-    return status("Informe uma página entre 1 e " + book.doc.numPages + ".");
+    return status("Informe uma página entre 1 e " + book.sequence.length + ".");
   }
-  if (!leaveInk()) { el('page').value = current; return; }
+  if (!confirmed && !leaveInk()) { el('page').value = current; return; }
   const item = book;
   controls(true);
   try {
-    const pdfPage = await book.doc.getPage(page);
+    const source = item.sequence[page-1];
+    const pdfPage = await book.doc.getPage(source.page || source.afterPage);
     const base = pdfPage.getViewport({scale:1});
     const scale = Math.min(2.5, 1800/base.width, 3000/base.height);
     const viewport = pdfPage.getViewport({scale});
@@ -207,15 +223,21 @@ async function show(page, record=true) {
     canvas.style.width = Math.min(1050,base.width*1.6)+"px";
     canvas.id = "sheet";
     canvas.setAttribute("aria-label","Página "+page);
-    await pdfPage.render({canvas,canvasContext:canvas.getContext("2d"),viewport}).promise;
+    if (source.id) {
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+    } else await pdfPage.render({canvas,canvasContext:canvas.getContext("2d"),viewport}).promise;
     pdfPage.cleanup();
     el("sheet").replaceWith(canvas);
     el("page-stage").hidden = false;
+    el("page-stage").style.setProperty("--ratio",canvas.width / canvas.height);
     el("page-stage").style.width = canvas.style.width;
     el("ink-overlay").width = canvas.width;
     el("ink-overlay").height = canvas.height;
     el("ink-overlay").classList.toggle("active", inkEnabled);
     current = page;
+    el("origin-page").textContent = source.id ? "Resolução · PDF " + source.afterPage : "PDF " + source.page + " de " + item.doc.numPages;
     el("page").value = page;
     el("progress").value = page;
     window.scrollTo(0,0);
@@ -223,6 +245,7 @@ async function show(page, record=true) {
     try { inkStrokes = item === book ? await loadInk(page) : []; } catch { inkStrokes = []; }
     inkDirty = false;
     paintInk();
+    if (globalThis.pdfNotebook) await globalThis.pdfNotebook.open(item, page, show);
     if (record) save();
     else status(book.saved ? "Retomada na página " + page + "." :
       "Informe a página em que parou e pressione Enter. Para salvar a primeira, clique em Marcar leitura.");
@@ -248,6 +271,16 @@ async function openPdf(buffer, name, url, initial) {
   const sourceUrl = url || "file:///SOAA/"+hash+"/"+encodeURIComponent(name);
   book = {key,doc,saved,meta:{sourceUrl,url:sourceUrl,fileHash:"sha256:"+hash,title:name,fileName:name,totalPages:doc.numPages}};
   book.demoInk = {};
+  book.sequence = Array.from({length:doc.numPages},(_,i)=>({kind:"pdf",page:i+1}));
+  if (globalThis.SoaaPdfPages) {
+    book.insertKey = SoaaPdfPages.insertionStorageKey(hash);
+    try {
+      const state = await browser.storage.local.get([book.insertKey,"extensionDemoEnabled"]);
+      book.demo = !!state.extensionDemoEnabled;
+      book.sequence = SoaaPdfPages.buildPdfPageSequence(doc.numPages,book.demo ? [] : state[book.insertKey]);
+      book.pagesReady = true;
+    } catch { book.pagesReady = false; }
+  }
   current = 0;
   if (previous) void previous.doc.destroy();
   el("page-stage").hidden = true;
@@ -256,9 +289,31 @@ async function openPdf(buffer, name, url, initial) {
   activeStroke = null;
   el("intro").hidden = true;
   el("name").textContent = name;
-  el("page").max = el("progress").max = el("total").textContent = doc.numPages;
+  el("page").max = el("progress").max = el("total").textContent = book.sequence.length;
   controls(false);
-  await show(Math.min(doc.numPages,Math.max(1,initial || saved || 1)),false);
+  const physical = Math.min(doc.numPages,Math.max(1,initial || saved || 1));
+  await show(book.sequence.findIndex(row=>row.page === physical)+1,false);
+}
+
+el("add-page").onclick = async () => {
+  if (!book?.pagesReady || pending || !leaveInk()) return;
+  if (book.sequence.length - book.doc.numPages >= 100) return status("Limite de 100 folhas adicionais por PDF.");
+  controls(true);
+  try {
+    const row = book.sequence[current-1];
+    const answer = {kind:"answer",id:crypto.randomUUID(),afterPage:row.page || row.afterPage,title:"Resolução"};
+    const sequence = book.sequence.slice();
+    sequence.splice(current,0,answer);
+    const data = await browser.storage.local.get("extensionDemoEnabled");
+    if (!!data.extensionDemoEnabled !== book.demo) return status("O modo de estudo mudou. Reabra o documento.");
+    if (!book.demo) await browser.storage.local.set({[book.insertKey]:sequence.filter(r=>r.id)});
+    book.sequence = sequence;
+    el("page").max = el("progress").max = el("total").textContent = sequence.length;
+    controls(false);
+    await show(current+1,true,true);
+  } catch {
+    status("Não foi possível inserir a folha. Verifique o armazenamento local.");
+  } finally { controls(false); }
 }
 
 function failed() {
@@ -277,7 +332,7 @@ el("page").onkeydown = event => {
 };
 el("prev").onclick = () => show(current-1);
 el("next").onclick = () => show(current+1);
-el("mark").onclick = () => show(el("page").valueAsNumber);
+el("mark").onclick = () => el("page").valueAsNumber === current ? save() : show(el("page").valueAsNumber);
 el("ink-toggle").onclick = () => {
   inkEnabled = !inkEnabled;
   el("ink-toggle").setAttribute("aria-pressed", String(inkEnabled));
@@ -326,10 +381,11 @@ openSource().catch(failed);
 // Uma sequência de eventos do touchpad deve virar no máximo uma página.
 let lastWheel = 0;
 window.addEventListener("wheel", event => {
+  if (event.target.closest("header,aside")) return;
   const now = performance.now();
   const fresh = !lastWheel || now - lastWheel > 180;
   lastWheel = now;
-  if (!fresh || !book || pending || event.ctrlKey || event.target.closest("header")) return;
+  if (!fresh || !book || pending || event.ctrlKey) return;
   if (event.deltaY > 0 && Math.ceil(window.scrollY + innerHeight) >= document.documentElement.scrollHeight) {
     el("next").click();
   } else if (event.deltaY < 0 && window.scrollY <= 0 && current > 1) {

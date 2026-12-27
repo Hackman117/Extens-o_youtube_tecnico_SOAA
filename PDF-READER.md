@@ -2,6 +2,22 @@
 
 Este documento reúne os requisitos do leitor de PDF para estudo, resolução de questões e provas. A referência de experiência é o OneNote, sem prometer compatibilidade ou recursos que ainda não foram implementados.
 
+## Área central de leitura
+
+- [x] Cabeçalho de 32 px. O painel esquerdo reúne páginas, favoritas, notas e inserção. O direito reúne os instrumentos de escrita. Os dois podem ser recolhidos independentemente em telas largas.
+- [x] **Página inteira** é a visualização inicial. Ajusta a folha à altura e à largura disponíveis, sem deformar o conteúdo.
+- [x] **Preencher largura** usa 100% do espaço livre entre as laterais, sem margens horizontais. Ao recolher qualquer lateral, a página ganha o espaço liberado. Se a página ficar mais alta que a janela, role verticalmente. Clique em **Página inteira** para voltar.
+- [x] Em telas de até 850 px, os dois painéis começam fechados e abrem sobre o documento, um de cada vez.
+
+## Adicionar página entre duas páginas
+
+**Exemplo de uso** — O PDF traz as questões na página 1. Clique em **Adicionar página** para abrir uma folha de resolução na posição 2. A página 2 original continua sendo a página 2 do PDF e aparece na posição 3 do caderno. Escreva na folha com a caneta ou digite uma nota. O arquivo original permanece intacto.
+
+- [x] Inserir a folha imediatamente após o item selecionado. Permitir várias folhas por questão.
+- [x] Restaurar a ordem, a tinta e as notas da folha ao reabrir o mesmo arquivo.
+- [x] Distinguir a posição no caderno da página original na interface e na sincronização com o SOAA.
+- [ ] Permitir mover e excluir folhas com recuperação.
+
 ## Objetivo e limites
 
 - Abrir PDFs locais no leitor baseado no PDF.js já incluído na extensão Chromium/Edge.
@@ -29,11 +45,11 @@ No leitor da extensão para Edge ou Chrome, abra o PDF e clique em **Anotar**. E
 - [x] Preservar anotações antigas em duas coordenadas e armazenar a pressão como terceiro valor opcional.
 - [x] Avisar antes de descartar edição ao sair da página. Guardar localmente quando o conteúdo exceder o limite de sincronização de 9.500 caracteres. Máximo de 100 traços por página e 500 amostras por traço, com redução de pontos em gestos longos.
 - [ ] Validar a [Zinnia Momentum MT500](https://www.pichau.com.br/mesa-digitalizadora-zinnia-momentum-mt500-5080lpi-niveis-de-pressao-8192-preto-znc-znmt500-bl01) física. Registrar sistema, driver e versão do navegador. Comparar um traço leve e outro forte, verificar alinhamento nos quatro cantos e repetir após rolagem. Verificar se o driver expõe a caneta como ponteiro de tipo pen e quais botões estão disponíveis.
-- [ ] Avaliar modo somente caneta para rejeitar a palma mesmo quando o toque começar antes da ponta.
+- [x] **Só caneta** ignora eventos de toque e mouse durante a escrita. Se o driver emular mouse, deixe essa opção desligada.
 - [ ] Verificar restauração dos dados de pressão após sincronização com o aplicativo SOAA.
 - [ ] Avaliar seleção por laço, movimentação, régua, formas e borracha parcial.
 
-Os testes em `qa/ink.test.cjs` usam perfis temporários e eventos simulados. Eles não certificam o hardware. O módulo `pdf-pages.js` organiza folhas de resposta na sequência de páginas. A interface de inserção e a persistência dessas folhas permanecem pendentes.
+Os testes em `qa/ink.test.cjs` usam perfis temporários e eventos simulados. Eles não certificam o hardware. O módulo `pdf-pages.js` organiza folhas de resposta na sequência de páginas. A extensão guarda até 100 folhas adicionais por arquivo no perfil local. O SOAA recebe a página física do PDF. Folhas extras, notas digitadas e favoritas ficam no navegador. A retomada automática usa a última página física registrada.
 
 ## Tarefas priorizadas
 
@@ -50,9 +66,9 @@ Os testes em `qa/ink.test.cjs` usam perfis temporários e eventos simulados. Ele
 ### P1 — ferramentas de anotação no estilo caderno
 
 - [x] Apagar traços inteiros e desfazer/refazer até 30 alterações na página atual. Ao mudar de página o histórico é reiniciado.
-- [ ] Adicionar nota digitada ancorada à página e permitir editar/remover a nota sem apagar os rabiscos.
+- [x] Digitar até 5.000 caracteres por página e clicar em **Salvar nota**. Para remover, esvazie o campo e salve. A tinta é independente.
 - [ ] Permitir destacar texto selecionável do PDF e registrar o trecho junto da página; para PDFs escaneados, informar que o texto não está disponível.
-- [ ] Permitir incluir uma folha de resposta local antes/depois de uma página física, com título, texto livre e escrita à mão.
+- [ ] Permitir escolher o título da folha e inserir antes da primeira página. A inserção após a página atual já funciona.
 - [ ] Mostrar a numeração física do PDF separada da posição da folha inserida. Reabrir o documento deve restaurar a mesma ordem.
 - [ ] Oferecer mover/remover folhas adicionadas com confirmação e recuperação local. Nunca regravar o PDF original.
 - [ ] Definir exportação para uma cópia anotada do PDF, sem substituir o original, e cobrir erros, arquivos grandes e ausência de permissão.

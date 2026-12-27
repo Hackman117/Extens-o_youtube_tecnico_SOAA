@@ -5,51 +5,64 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Leitor de PDF · SOAA</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#111824;color:#e8eef8;font:15px system-ui}
-header{position:sticky;top:0;z-index:10;background:#182335;padding:12px 4vw;border-bottom:1px solid #41516a}
-nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-button,input,label,select{font:inherit;border:1px solid #576b8b;background:#23324a;color:inherit;padding:7px 12px;border-radius:7px}
-label,button{cursor:pointer}button:disabled{opacity:.5;cursor:default}input{width:95px}
-input[type=color]{width:42px;height:38px;padding:3px}select:disabled,input:disabled{opacity:.55}
-button[aria-pressed=true]{background:#14605e;border-color:#4be1df}button:hover,label:hover{border-color:#4be1df}strong{color:#4be1df;margin-right:auto}
-#status{font-size:14px;color:#bfcee3;margin:9px 0 0}progress{width:100%;height:5px;accent-color:#47dad8}
-#page-stage{position:relative;width:min(1050px,98vw);margin:16px auto;touch-action:pan-y}
-#page-stage canvas{display:block;margin:0;background:white;max-width:100%;height:auto}
+header{position:sticky;top:0;z-index:10}
 #page-stage #ink-overlay{position:absolute;inset:0;width:100%;height:100%;background:transparent;touch-action:none;pointer-events:none}
 #page-stage #ink-overlay.active{pointer-events:auto;cursor:crosshair}
-main{text-align:center;margin:12vh auto;max-width:570px;padding:20px;line-height:1.6}
-[hidden]{display:none!important}#name{max-width:36vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-</style>
+[hidden]{display:none!important}</style>
+<link rel="stylesheet" href="pdf-reader.css">
 </head>
 <body>
 <header>
-<nav aria-label="Leitura">
-<strong id="name">SOAA · Leitor de PDF</strong>
+<nav class="titlebar" aria-label="Documento">
+<button id="sidebar-toggle" aria-label="Mostrar ou ocultar caderno" aria-controls="notebook" aria-expanded="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
+<b>SOAA</b><span class="divider"></span>
+<strong id="name">Leitor de PDF · SOAA</strong>
+<button id="fit" title="Ocupar 100% da largura livre entre as laterais">Preencher largura</button>
 <button id="choose">Escolher PDF</button><input id="file" type="file" accept=".pdf,application/pdf" hidden>
-<button id="prev" disabled>← Anterior</button>
-<span>Página <input id="page" type="number" min="1" aria-label="Página" disabled> de <span id="total">—</span></span>
-<button id="next" disabled>Próxima →</button>
-<button id="mark" disabled>Marcar leitura</button>
-<button id="ink-toggle" aria-pressed="false" disabled>Anotar</button>
-<label for="ink-mode">Ferramenta <select id="ink-mode" aria-label="Tipo de caneta" disabled><option value="pen">Caneta</option><option value="highlighter">Marca-texto</option><option value="eraser">Borracha de traço</option></select></label>
-<label for="ink-color">Cor <input id="ink-color" type="color" aria-label="Cor da tinta" value="#d23b52" disabled></label>
-<label>Espessura <select id="ink-width" disabled><option value="3">Fina</option><option value="6" selected>Média</option><option value="12">Grossa</option></select></label>
-<button id="ink-undo" title="Ctrl+Z" disabled>Desfazer</button>
-<button id="ink-redo" title="Ctrl+Y" disabled>Refazer</button>
-<button id="ink-clear" disabled>Limpar rabiscos</button>
-<button id="ink-save" disabled>Salvar anotação</button>
+<button id="tools-toggle" aria-label="Mostrar ou ocultar ferramentas" aria-controls="tools" aria-expanded="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M15 4v16"/></svg></button>
 </nav>
-<progress id="progress" value="0" max="1"></progress>
-<p id="status" role="status">Escolha um PDF para iniciar.</p>
 </header>
-<main id="intro"><h1>Continue de onde parou</h1>
+<aside id="notebook" aria-label="Caderno">
+<div class="side-heading"><h2>Caderno</h2><button id="bookmark" disabled aria-pressed="false" aria-label="Favoritar página" title="Favoritar página">☆</button></div>
+<div class="group"><button id="prev" aria-label="Página anterior" disabled>←</button>
+<span><input id="page" type="number" min="1" aria-label="Página" disabled> de <span id="total">—</span></span>
+<button id="next" aria-label="Próxima página" disabled>→</button>
+<button id="mark" disabled>Marcar leitura</button>
+</div><span id="origin-page">Página original</span>
+<progress id="progress" value="0" max="1"></progress>
+<button id="add-page" disabled>＋ Adicionar página</button>
+<div class="switch"><button id="all-pages" aria-pressed="true">Páginas</button><button id="saved-only" aria-pressed="false">Favoritas</button></div>
+<div id="page-list" aria-label="Lista de páginas">Abra um PDF para navegar.</div>
+<section><label for="page-note" id="note-title">Nota da página</label>
+<textarea id="page-note" disabled maxlength="5000" placeholder="Escreva uma ideia ou dúvida…"></textarea>
+<div class="note-actions"><button id="save-note" disabled>Salvar nota</button><span id="note-state" role="status">Neste navegador</span></div>
+</section></aside>
+<aside id="tools" aria-label="Ferramentas de desenho">
+<h2>Desenho</h2><div class="group">
+<button id="ink-toggle" aria-pressed="false" disabled>Anotar</button>
+<label for="ink-mode">Ferramenta<select id="ink-mode" aria-label="Tipo de caneta" disabled><option value="pen">Caneta</option><option value="highlighter">Marca-texto</option><option value="eraser">Borracha de traço</option></select></label>
+<label for="ink-color">Cor<input id="ink-color" type="color" aria-label="Cor da tinta" value="#d23b52" disabled></label>
+<label>Espessura<select aria-label="Espessura" id="ink-width" disabled><option value="3">Fina</option><option value="6" selected>Média</option><option value="12">Grossa</option></select></label>
+<button id="pen-only" aria-pressed="false" title="Ignorar mouse e toque ao escrever">Só caneta</button>
+</div><div class="group">
+<button id="ink-undo" aria-label="Desfazer" title="Ctrl+Z" disabled>↶</button>
+<button id="ink-redo" title="Ctrl+Y" disabled aria-label="Refazer">↷</button>
+<button id="ink-clear" disabled>Limpar</button>
+<button id="ink-save" disabled>Salvar anotação</button></div>
+<p id="status" role="status">Escolha um PDF para iniciar.</p>
+</aside>
+<div id="workspace">
+<main id="intro"><svg width="72" height="72" viewBox="0 0 72 72" aria-hidden="true"><rect x="12" y="7" width="48" height="58" rx="8" fill="#7045b8"/><path d="M24 7v58" stroke="#bea5ef" stroke-width="3"/><path d="M33 25h18M33 33h14M33 41h9" stroke="white" stroke-width="3" stroke-linecap="round"/></svg><h1>Seu caderno de leitura</h1>
 <p>Escolha o PDF e informe a página atual. Use Enter para ir até ela, ou as setas ← e → para mudar de página. O leitor registra cada mudança.</p>
-<p>O arquivo permanece no computador. O SOAA recebe a identificação do documento e a posição de leitura.</p></main>
+<p>O arquivo permanece no computador. O SOAA recebe a identificação do documento e a posição de leitura.</p><button id="open-start">Escolher PDF</button></main>
 <div id="page-stage" hidden>
 <canvas id="sheet" aria-label="Página do PDF"></canvas>
 <canvas id="ink-overlay" aria-label="Camada para escrever nesta página"></canvas>
 </div>
+</div>
 <script src="compat.js"></script>
+<script src="pdf-pages.js"></script>
+<script src="pdf-notebook.js"></script>
 <script src="pdf-ink.js"></script>
 <script type="module" src="pdf-reader.js"></script>
 </body></html>
