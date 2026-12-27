@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## Planejamento de aulas do dia
+
+- Registrados os [requisitos e testes de aceite](AULAS-DO-DIA.md) para acompanhar playlists e vídeos por matéria e gerenciar a lista diária sem apagar o histórico.
+
 ## Leitor PDF · mover, excluir e recuperar folhas extras
 
 - Folhas extras agora podem ser movidas para cima ou para baixo no caderno, inclusive cruzando páginas físicas, com a numeração original preservada no SOAA.

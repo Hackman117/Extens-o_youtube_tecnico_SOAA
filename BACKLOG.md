@@ -1,5 +1,12 @@
 # Backlog da extensão SOAA
 
+## P0 · [Aulas do dia e retomada de playlists](AULAS-DO-DIA.md)
+
+- [ ] Associar à matéria somente o vídeo, somente a playlist ou ambos.
+- [ ] Acompanhar o vídeo e a última aula de cada playlist com tempo independente por contexto.
+- [ ] Listar e selecionar aulas do dia. Oferecer **Continuar aula**, **Continuar playlist** e **Continuar videoaula**.
+- [ ] Remover aulas de hoje ou limpar a lista diária com confirmação, sem perder histórico, progresso ou vínculos.
+
 - [x] Evitar a leitura direta de endereços locais de PDF e preservar posição e tinta quando o serviço da extensão não responde.
 
 ## Caderno PDF e integração com o SOAA
