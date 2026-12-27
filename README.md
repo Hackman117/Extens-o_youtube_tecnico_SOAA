@@ -179,3 +179,5 @@ Este repositório separado usa **GPL-3.0-only** (ver [`LICENSE`](LICENSE)). O re
 ## Próximas melhorias de estudo
 
 O plano de [Aulas do dia e retomada de playlists](AULAS-DO-DIA.md) descreve os vínculos por matéria e como continuar uma aula, playlist ou videoaula. Esses controles estão planejados.
+
+Veja também a proposta de [pesquisa por grade e montagem de playlists grandes](GRADE-CURRICULAR.md).

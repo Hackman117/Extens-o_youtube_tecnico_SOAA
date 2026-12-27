@@ -1,5 +1,11 @@
 # Backlog da extensão SOAA
 
+## [Grade curricular e playlists emendadas](GRADE-CURRICULAR.md)
+
+- [ ] Receber a grade do SOAA e pesquisar playlists por disciplina para o canal temático.
+- [ ] Emendar listas e vídeos avulsos, preservar a origem e retomar o item 64 de 110. Validar também 100 e 500 vídeos.
+- [ ] Avaliar criação privada no YouTube mediante confirmação e manter a fila local em caso de falha.
+
 ## P0 · [Aulas do dia e retomada de playlists](AULAS-DO-DIA.md)
 
 - [ ] Associar à matéria somente o vídeo, somente a playlist ou ambos.

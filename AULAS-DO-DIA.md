@@ -35,3 +35,7 @@ O painel lê o vídeo atual e pode mostrar a posição na playlist. Em uma URL c
 3. Estudar o mesmo vídeo em duas listas com tempos distintos. Retomar cada uma e conferir que os pontos não se misturam. Repetir com vídeo avulso e lista reordenada.
 4. Remover uma atividade de hoje, limpar a agenda e verificar que as aulas continuam na biblioteca com seus tempos e vínculos. Desfazer a remoção e conferir a lista.
 5. Repetir sem o SOAA, reconectar e verificar a posição mais recente em outro perfil. Verificar ausência de reprodução automática e duplicatas.
+
+## Origem das atividades
+
+Uma atividade poderá vir da [grade curricular ou de playlists emendadas](GRADE-CURRICULAR.md). Mostrar a posição global e a posição na fonte. Guardar o ponto de cada ocorrência, mesmo se o vídeo se repetir.
