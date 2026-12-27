@@ -17,6 +17,7 @@ O estudo D2 propõe centralizar a administração e distribuir o acesso para ass
 | Elemento | Função | Exemplo |
 |---|---|---|
 | Tarbol | Administrar todos os canais vinculados e seus acessos | Alterar o nome de um canal ou revisar quem pode gerenciá-lo |
+| Conta Semente (proposta) | Preparar playlists reutilizáveis | Compartilhar uma trilha com vários canais |
 | Canal temático | Organizar um interesse de estudo | Eletrônica, programação ou matemática |
 | Conta satélite | Dar acesso aos canais escolhidos nos aparelhos de uso diário | Entrar no YouTube da Smart TV ou do celular |
 | Extensão e SOAA | Registrar e organizar o estudo feito no navegador conectado | Salvar a dúvida de uma aula na matéria de Eletrônica |
@@ -37,6 +38,23 @@ A Tarbol pode administrar cada canal sob sua titularidade. Se ela alterar o nome
 A gestão das contas ocorre no YouTube. O pareamento da extensão com o SOAA é independente. Para estudar no computador após assistir na TV, abra a aula no navegador e confira a posição antes de registrar uma nota. Não presuma que o SOAA recebeu um checkpoint da TV. Um rótulo de silo ou contêiner também não comprova qual canal está ativo.
 
 Consulte a ajuda do YouTube sobre [gestão de canais e Contas de Marca](https://support.google.com/youtube/answer/4642409?hl=pt-BR) e [login na Smart TV](https://support.google.com/youtube/answer/3015415?hl=pt-BR).
+
+## Conta Semente
+
+A Conta Semente é uma proposta para manter um catálogo reutilizável em uma conta Google dedicada. Seu canal no YouTube concentra as playlists de origem. Quem administra o catálogo pode preparar uma trilha uma vez e compartilhar o link com vários canais, sem conceder acesso à Tarbol.
+
+| Objetivo | Como fazer |
+|---|---|
+| Encadear módulos | Numere as playlists e reúna os links na ordem recomendada. Cada módulo mantém sua própria lista. |
+| Emendar vídeos | Crie uma playlist de destino e adicione os vídeos escolhidos na ordem dos módulos. Confira as repetições e preserve as listas originais. |
+| Receber contribuições | Na playlist, escolha Compartilhar e convide colaboradores. Reserve o convite para quem deve poder adicionar vídeos. |
+| Abastecer um canal | Selecione o canal de destino, abra o link comum e salve a playlist na biblioteca. Para uma seleção independente, crie uma lista própria com os vídeos desejados. |
+
+Uma trilha de Circuitos → Sensores → Projeto pode reutilizar o mesmo módulo de Circuitos de outra trilha. Ao compor uma lista independente, revise-a quando a origem mudar. Não presuma sincronização automática entre cópias.
+
+Para o SOAA, importar uma playlist é uma decisão separada. A origem deve permanecer identificável e o progresso começa com o estudo do usuário. Não confundir a preparação do catálogo com aulas assistidas.
+
+Consulte a ajuda do YouTube para [salvar playlists](https://support.google.com/youtube/answer/4541577?hl=pt-BR) e [convidar colaboradores](https://support.google.com/youtube/answer/6109639?hl=pt-BR).
 
 ## Como organizar a biblioteca
 

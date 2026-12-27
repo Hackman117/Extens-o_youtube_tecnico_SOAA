@@ -6,7 +6,7 @@
 
 **Volte ao minuto em que parou, com a dúvida que deixou anotada.**
 
-[SOAA Academic Center](https://github.com/Hackman117/SOAA-Sistema_Operacional_de_Autodidatismo_Avan-ado.) · [Painel](#painel) · [Instalação](#instalação) · [Contas satélites](#tarbol-e-contas-satélites) · [Testes](#testes)
+[SOAA Academic Center](https://github.com/Hackman117/SOAA-Sistema_Operacional_de_Autodidatismo_Avan-ado.) · [Painel](#painel) · [Instalação](#instalação) · [Contas satélites](#tarbol-e-contas-satélites) · [Conta Semente](#conta-semente) · [Testes](#testes)
 
 Firefox 140+ · Chrome e Edge · Manifest V3 · GPL-3.0-only
 
@@ -83,6 +83,18 @@ As **satélites** são contas Google que recebem acesso aos canais necessários.
 Essa organização é opcional. A extensão funciona no navegador do computador e não registra automaticamente no SOAA o que você assistiu nos aplicativos da TV ou do celular.
 
 [Entenda a gestão de canais e os limites de acesso](YOUTUBE-TECNICO.md#tarbol-e-contas-satélites).
+
+## Conta Semente
+
+A **Conta Semente** é a terceira conta proposta para o YouTube Técnico. A Tarbol administra os canais, as satélites facilitam o acesso em diferentes telas e a Semente prepara o acervo que pode abastecer vários canais.
+
+Exemplo fictício de Gmail para uma futura conta dedicada — `contamaepopulardadosluiz@gmail.com`. O endereço é ilustrativo, sem vínculo com o projeto.
+
+Imagine que você vai abrir um canal de Eletrônica. Na Semente, organize as playlists **01 · Circuitos**, **02 · Sensores** e **03 · Projeto prático**. Você pode usar essa ordem como roteiro ou reunir os vídeos escolhidos em uma playlist única. Para outra pessoa acrescentar aulas, envie um convite de colaboração.
+
+No canal de destino, abra o link da playlist e salve-a na biblioteca. Assim, você reaproveita a seleção sem procurar cada vídeo outra vez. Salvar a lista para uso próprio não a publica para o público do canal.
+
+[Como preparar, emendar e distribuir playlists](YOUTUBE-TECNICO.md#conta-semente).
 
 ## Privacidade e funcionamento offline
 

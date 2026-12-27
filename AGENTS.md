@@ -46,3 +46,9 @@ Leia este arquivo e `BACKLOG.md` antes de qualquer tarefa nesta pasta. Para alte
 - Use Tarbol para a conta proprietária principal das Contas de Marca vinculadas. Descreva as satélites como contas com acesso delegado para facilitar o uso em Smart TVs, celulares e outros dispositivos.
 - Diferencie conta, canal temático, aparelho e silo local. Não deduza um deles pelo nome do outro. A gestão de canais não dá controle sobre as contas Google pessoais.
 - Preserve o uso com uma única conta. Não automatize troca de identidade nem atribua ao SOAA progresso da TV ou do celular sem uma fonte de dados verificada.
+
+### Conta Semente
+
+- Mantenha o catálogo independente de login fixo. O e-mail de exemplo não é uma credencial nem uma configuração padrão.
+- Diferencie link de leitura, convite de colaboração e importação local. Nunca exporte convites privados junto da trilha.
+- Ao combinar playlists, preserve a ordem escolhida, as origens e os registros existentes. Mostre as repetições antes da confirmação e não atribua progresso por importar.
