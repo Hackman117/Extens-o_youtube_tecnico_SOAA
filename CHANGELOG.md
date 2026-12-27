@@ -18,3 +18,6 @@ Compatível com o [importador do SOAA a partir de 2875443](https://github.com/Ha
 - O [leitor local para Chrome e Edge](chromium-edge/README.md) registra a página exibida e permite retomar sem depender do visualizador nativo.
 - Marcar leitura, Topo e retomada acompanham a janela ou o painel de conteúdo. A barra indica o percentual e o botão mostra o resultado do envio.
 - A fila mantém a última posição para a mesma origem e o mesmo contexto de estudo, preservando as notas.
+- No leitor PDF do Edge/Chrome, a camada da caneta agora é transparente e não esconde o conteúdo do documento. O cabeçalho recebe uma camada visual superior para que os controles não desapareçam atrás da página durante a rolagem.
+- O leitor ganhou espessura variável por pressão, três tamanhos, borracha por traço e histórico de 30 alterações por página.
+- A escrita permite selecionar **Caneta** ou **Marca-texto** e uma cor; o pointer capture mantém o traço durante o gesto e o modo/cor são salvos com cada anotação. O plano completo de leitor, incluindo folhas entre páginas e modo prova, está em [PDF-READER.md](PDF-READER.md).

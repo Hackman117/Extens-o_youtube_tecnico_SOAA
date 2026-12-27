@@ -42,6 +42,16 @@ Abra o painel na página da aula para consultar o contexto do SOAA sem trocar de
 | Brain Dump | Nota vinculada à aula, playlist, matéria e curso |
 | Conexão | Estado do SOAA, modo demo e próximo compromisso disponível |
 
+### Leitura de PDF no Edge e Chrome
+
+O leitor local da extensão usa PDF.js para abrir PDFs pelo seletor **Escolher PDF**, salvar a última página e retomar a leitura. A ferramenta **Caneta** registra traços em uma camada transparente por página; também é possível selecionar a cor e alternar para **Marca-texto**, com traço mais largo e translúcido. O cabeçalho permanece visível ao rolar. O arquivo original não é modificado. Para PDFs abertos no visualizador nativo do navegador, use a opção de abrir no leitor SOAA, pois o Edge não permite que a extensão leia ou altere diretamente a interface interna do visualizador.
+
+No leitor do Edge ou Chrome, clique em **Anotar** para usar caneta com pressão, marca-texto ou borracha de traço. Escolha a espessura, use **Ctrl+Z** e **Ctrl+Y** e clique em **Salvar anotação**. A validação com a MT500 física está pendente.
+
+O plano do leitor com folhas de resposta, notas e modo prova está em [PDF-READER.md](PDF-READER.md).
+
+As alterações mais recentes corrigem um fundo branco que encobria a página e a sobreposição dos controles durante a rolagem. Recarregue a extensão em `edge://extensions` para receber essa correção. A confirmação visual no Edge real ainda está pendente.
+
 ## Instalação
 
 Baixe ou clone este repositório e escolha a pasta do navegador. O código da extensão está em [firefox](firefox/) e [chromium-edge](chromium-edge/). Para atualizar trilhas, use também o importador da Conta Semente no [SOAA Desktop](https://github.com/Hackman117/SOAA-Sistema_Operacional_de_Autodidatismo_Avan-ado.).

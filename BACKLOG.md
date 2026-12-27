@@ -108,3 +108,6 @@ TrackMyCourse · primeira integração entregue com backup v1, conclusão por pl
 - [x] Nos mesmos navegadores, simular o envio ao SOAA em páginas com rolagem da janela e painel interno. Conferir barra em 50%, marcação em 800 px, topo e retomada em 600 px.
 - [x] Suíte conjunta com 697 testes aprovados e caso adicional do leitor aprovado separadamente, incluindo página inválida, falha de renderização e modo demo.
 - [ ] Confirmar o envio para o SOAA Desktop conectado com o documento do usuário. O teste local usou dados sintéticos.
+- [ ] Permitir inserir folhas locais de resposta entre páginas físicas do PDF, com título, texto e caneta, vinculadas ao arquivo e à página anterior. Persistir no perfil local, restaurar a ordem ao reabrir e manter o PDF original intacto.
+- [ ] Validar pressão e mapeamento da Zinnia MT500 física conforme [roteiro do leitor](PDF-READER.md).
+- [ ] Implementar o restante do caderno PDF e o painel flutuante de modo prova conforme [`PDF-READER.md`](PDF-READER.md).

@@ -1,0 +1,86 @@
+# Leitor de PDF do SOAA — requisitos e tarefas
+
+Este documento reúne os requisitos do leitor de PDF para estudo, resolução de questões e provas. A referência de experiência é o OneNote, sem prometer compatibilidade ou recursos que ainda não foram implementados.
+
+## Objetivo e limites
+
+- Abrir PDFs locais no leitor baseado no PDF.js já incluído na extensão Chromium/Edge.
+- Manter o arquivo original intacto. Texto, tinta, marcadores e folhas adicionadas são anotações locais vinculadas ao PDF e à página.
+- Persistir o contexto no armazenamento local da extensão e sincronizar anotações com o SOAA somente pela ponte local existente.
+- Não capturar nem editar diretamente o visualizador PDF interno do Edge: o navegador o isola de outras extensões.
+- Não enviar conteúdo a OneNote, Notion ou outros serviços sem autenticação oficial e ação explícita do usuário.
+
+## Estado atual
+
+- [x] Abrir PDF local no leitor próprio e navegar por páginas com PDF.js.
+- [x] Guardar a posição de leitura e retomar o PDF no navegador.
+- [x] Exibir o leitor sem modificar os bytes do documento original.
+- [x] Corrigir o fundo branco da camada de anotação e manter o cabeçalho sobre a página ao rolar.
+- [ ] Validar caneta digitalizadora e marca-texto no Edge real após recarregar a extensão. Os testes Node/jsdom não emulam o hardware nem a captura real de ponteiro.
+- [ ] Implementar e verificar todos os itens abaixo. Não considerar recursos planejados como disponíveis.
+
+## Escrita à mão e Zinnia Momentum MT500
+
+No leitor da extensão para Edge ou Chrome, abra o PDF e clique em **Anotar**. Escolha caneta, marca-texto ou borracha. A borracha apaga o traço inteiro tocado, começando pelo de cima. **Ctrl+Z** desfaz e **Ctrl+Y** ou **Ctrl+Shift+Z** refaz. Clique em **Salvar anotação** antes de trocar de página. Desative **Anotar** para voltar à leitura.
+
+- [x] Exibir a tinta durante a escrita, com três espessuras e cor selecionável.
+- [x] Variar a espessura da caneta conforme a pressão informada pelo navegador. O marca-texto tem largura constante. Um dispositivo identificado como mouse usa espessura fixa.
+- [x] Ignorar um segundo ponteiro durante a escrita e aceitar a borracha física se o driver informar o botão de borracha (5 ou máscara 32).
+- [x] Preservar anotações antigas em duas coordenadas e armazenar a pressão como terceiro valor opcional.
+- [x] Avisar antes de descartar edição ao sair da página. Guardar localmente quando o conteúdo exceder o limite de sincronização de 9.500 caracteres. Máximo de 100 traços por página e 500 amostras por traço, com redução de pontos em gestos longos.
+- [ ] Validar a [Zinnia Momentum MT500](https://www.pichau.com.br/mesa-digitalizadora-zinnia-momentum-mt500-5080lpi-niveis-de-pressao-8192-preto-znc-znmt500-bl01) física. Registrar sistema, driver e versão do navegador. Comparar um traço leve e outro forte, verificar alinhamento nos quatro cantos e repetir após rolagem. Verificar se o driver expõe a caneta como ponteiro de tipo pen e quais botões estão disponíveis.
+- [ ] Avaliar modo somente caneta para rejeitar a palma mesmo quando o toque começar antes da ponta.
+- [ ] Verificar restauração dos dados de pressão após sincronização com o aplicativo SOAA.
+- [ ] Avaliar seleção por laço, movimentação, régua, formas e borracha parcial.
+
+Os testes em `qa/ink.test.cjs` usam perfis temporários e eventos simulados. Eles não certificam o hardware. O módulo `pdf-pages.js` organiza folhas de resposta na sequência de páginas. A interface de inserção e a persistência dessas folhas permanecem pendentes.
+
+## Tarefas priorizadas
+
+### P0 — escrita confiável no PDF
+
+- [x] Habilitar captura de ponteiro com mouse, toque e caneta digitalizadora no Edge; reservar pointer capture durante o traço.
+- [x] Selecionar instrumento **Caneta** ou **Marca-texto** e cor antes de escrever. O marca-texto é largo e translúcido; a caneta mantém traço opaco.
+- [x] Mostrar os controles do instrumento e da cor e manter a escolha ao trocar de página na sessão atual.
+- [x] Salvar e restaurar traços por hash do arquivo e número físico da página, mantendo compatibilidade com anotações antigas sem modo de instrumento.
+- [ ] Manter instrumento e cor escolhidos ao fechar e reabrir o leitor.
+- [ ] Mostrar erro claro quando o navegador bloquear armazenamento ou a ponte local do SOAA não responder; preservar o rascunho para nova tentativa.
+- [ ] Testar caneta, marca-texto, cor e persistência em páginas com dimensões diferentes e com PDF grande no Edge real.
+
+### P1 — ferramentas de anotação no estilo caderno
+
+- [x] Apagar traços inteiros e desfazer/refazer até 30 alterações na página atual. Ao mudar de página o histórico é reiniciado.
+- [ ] Adicionar nota digitada ancorada à página e permitir editar/remover a nota sem apagar os rabiscos.
+- [ ] Permitir destacar texto selecionável do PDF e registrar o trecho junto da página; para PDFs escaneados, informar que o texto não está disponível.
+- [ ] Permitir incluir uma folha de resposta local antes/depois de uma página física, com título, texto livre e escrita à mão.
+- [ ] Mostrar a numeração física do PDF separada da posição da folha inserida. Reabrir o documento deve restaurar a mesma ordem.
+- [ ] Oferecer mover/remover folhas adicionadas com confirmação e recuperação local. Nunca regravar o PDF original.
+- [ ] Definir exportação para uma cópia anotada do PDF, sem substituir o original, e cobrir erros, arquivos grandes e ausência de permissão.
+
+### P2 — modo prova flutuante
+
+- [ ] Criar botão **Modo prova** que abre um painel flutuante movível, sem cobrir permanentemente os controles principais.
+- [ ] Incluir campos de identificação: nome da prova, instituição/vestibular, matéria e data opcional.
+- [ ] Incluir duração configurável, cronômetro com iniciar/pausar/retomar/finalizar e indicação visível de tempo restante.
+- [ ] Persistir o estado do painel e da prova localmente para sobreviver à troca de página e reabertura do leitor; não contar tempo depois de uma prova finalizada.
+- [ ] Incluir notas rápidas vinculadas ao documento, à página atual e à sessão de prova; salvar no SOAA pela ponte local.
+- [ ] Permitir arrastar o painel por uma alça identificada, manter posição dentro da janela e oferecer ação para restaurar posição padrão.
+- [ ] Testar duração zero/inválida, pausa, retomada, expiração, reabertura, modo demo e falha de conexão.
+
+### P3 — integrações externas opcionais
+
+- [ ] Avaliar importação/exportação de notas para OneNote e Notion usando APIs oficiais e licenças/dependências revisadas.
+- [ ] Definir consentimento por destino e mostrar exatamente quais notas/páginas serão enviadas antes de transmitir.
+- [ ] Manter o fluxo principal utilizável offline sem contas externas.
+
+## Critérios de aceite por recurso
+
+1. Um teste comportamental demonstra a ação do usuário e o resultado visível na tela.
+2. Cobrir caminho normal, estados sem PDF, falhas, limites e persistência local ou isolamento do modo demo.
+3. O código novo/alterado precisa de 100% de linhas, funções e branches no recorte que o runner mede. Statements ficam como **não medidos** se a ferramenta Node não os fornecer.
+4. Não declarar teste de Edge real com base apenas em jsdom. Registrar versão do Edge e resultado da validação manual com mouse e caneta digitalizadora.
+5. Atualizar este documento, `BACKLOG.md`, `README.md` e `CHANGELOG.md` ao entregar cada grupo de recursos.
+
+## Referência técnica
+
+O leitor Chromium/Edge usa PDF.js (arquivos `chromium-edge/vendor/pdfjs/`, licença Apache-2.0 mantida junto do código). A tinta é guardada como pontos normalizados por arquivo/página e serializada no contrato `soaa-pdf-ink`; a extensão não envia os bytes do PDF ao SOAA.

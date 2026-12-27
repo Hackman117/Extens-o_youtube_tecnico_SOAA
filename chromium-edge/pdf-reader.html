@@ -6,13 +6,17 @@
 <title>Leitor de PDF · SOAA</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#111824;color:#e8eef8;font:15px system-ui}
-header{position:sticky;top:0;background:#182335;padding:12px 4vw;border-bottom:1px solid #41516a}
+header{position:sticky;top:0;z-index:10;background:#182335;padding:12px 4vw;border-bottom:1px solid #41516a}
 nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-button,input,label{font:inherit;border:1px solid #576b8b;background:#23324a;color:inherit;padding:7px 12px;border-radius:7px}
+button,input,label,select{font:inherit;border:1px solid #576b8b;background:#23324a;color:inherit;padding:7px 12px;border-radius:7px}
 label,button{cursor:pointer}button:disabled{opacity:.5;cursor:default}input{width:95px}
-button:hover,label:hover{border-color:#4be1df}strong{color:#4be1df;margin-right:auto}
+input[type=color]{width:42px;height:38px;padding:3px}select:disabled,input:disabled{opacity:.55}
+button[aria-pressed=true]{background:#14605e;border-color:#4be1df}button:hover,label:hover{border-color:#4be1df}strong{color:#4be1df;margin-right:auto}
 #status{font-size:14px;color:#bfcee3;margin:9px 0 0}progress{width:100%;height:5px;accent-color:#47dad8}
-canvas{display:block;margin:16px auto;background:white;max-width:98%;height:auto}
+#page-stage{position:relative;width:min(1050px,98vw);margin:16px auto;touch-action:pan-y}
+#page-stage canvas{display:block;margin:0;background:white;max-width:100%;height:auto}
+#page-stage #ink-overlay{position:absolute;inset:0;width:100%;height:100%;background:transparent;touch-action:none;pointer-events:none}
+#page-stage #ink-overlay.active{pointer-events:auto;cursor:crosshair}
 main{text-align:center;margin:12vh auto;max-width:570px;padding:20px;line-height:1.6}
 [hidden]{display:none!important}#name{max-width:36vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 </style>
@@ -26,6 +30,14 @@ main{text-align:center;margin:12vh auto;max-width:570px;padding:20px;line-height
 <span>Página <input id="page" type="number" min="1" aria-label="Página" disabled> de <span id="total">—</span></span>
 <button id="next" disabled>Próxima →</button>
 <button id="mark" disabled>Marcar leitura</button>
+<button id="ink-toggle" aria-pressed="false" disabled>Anotar</button>
+<label for="ink-mode">Ferramenta <select id="ink-mode" aria-label="Tipo de caneta" disabled><option value="pen">Caneta</option><option value="highlighter">Marca-texto</option><option value="eraser">Borracha de traço</option></select></label>
+<label for="ink-color">Cor <input id="ink-color" type="color" aria-label="Cor da tinta" value="#d23b52" disabled></label>
+<label>Espessura <select id="ink-width" disabled><option value="3">Fina</option><option value="6" selected>Média</option><option value="12">Grossa</option></select></label>
+<button id="ink-undo" title="Ctrl+Z" disabled>Desfazer</button>
+<button id="ink-redo" title="Ctrl+Y" disabled>Refazer</button>
+<button id="ink-clear" disabled>Limpar rabiscos</button>
+<button id="ink-save" disabled>Salvar anotação</button>
 </nav>
 <progress id="progress" value="0" max="1"></progress>
 <p id="status" role="status">Escolha um PDF para iniciar.</p>
@@ -33,7 +45,11 @@ main{text-align:center;margin:12vh auto;max-width:570px;padding:20px;line-height
 <main id="intro"><h1>Continue de onde parou</h1>
 <p>Escolha o PDF e informe a página atual. Use Enter para ir até ela, ou as setas ← e → para mudar de página. O leitor registra cada mudança.</p>
 <p>O arquivo permanece no computador. O SOAA recebe a identificação do documento e a posição de leitura.</p></main>
-<canvas hidden id="sheet" aria-label="Página do PDF"></canvas>
+<div id="page-stage" hidden>
+<canvas id="sheet" aria-label="Página do PDF"></canvas>
+<canvas id="ink-overlay" aria-label="Camada para escrever nesta página"></canvas>
+</div>
 <script src="compat.js"></script>
+<script src="pdf-ink.js"></script>
 <script type="module" src="pdf-reader.js"></script>
 </body></html>
