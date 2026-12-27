@@ -1,0 +1,10 @@
+# Histórico de alterações
+
+## Conta Semente · integração com o SOAA
+
+Compatível com o [importador do SOAA a partir de 2875443](https://github.com/Hackman117/SOAA-Sistema_Operacional_de_Autodidatismo_Avan-ado./commit/2875443f22a7952dca03ca6256319c406ff6cafd).
+
+- A Biblioteca permite combinar playlists, remover repetições e revisar a ordem antes de exportar. A trilha salva mantém o identificador quando é reaberta. A cópia recebe um identificador próprio.
+- O JSON v2 inclui seedVersion 1 na trilha e sourcePlaylistIds por vídeo. Uma nova trilha começa sem progresso. Ao atualizar, o SOAA preserva o histórico local e arquiva as aulas removidas.
+- A extensão verifica se a seleção mudou desde a prévia. Chrome e Edge podem mudar a ordem das propriedades no armazenamento. Essa mudança não gera mais um falso conflito entre abas.
+- Os testes de PDF agora aguardam a mensagem de registro antes de validar seus campos.

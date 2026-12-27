@@ -77,13 +77,15 @@ Atualizado junto das duas variantes do pacote. Marque como concluído somente co
 
 TrackMyCourse foi avaliado como referência de produto. Não copiamos seu código: o painel e os fluxos de vínculo existentes do SOAA cobrem o primeiro marco, e importar código GPL externo adicionaria manutenção e acoplamento sem reduzir o escopo. A licença separada do pacote SOAA é GPL-3.0-only; isso é independente da licença declarada no app principal.
 
-## Conta Semente · implementação local
+## Conta Semente · integração com o SOAA
 
 - [x] Montar uma prévia na Biblioteca das duas variantes, seguindo a ordem de seleção e mantendo a primeira ocorrência de cada vídeo.
 - [x] Exportar um JSON com uma trilha, IDs das playlists de origem e progresso zerado, sem modificar as listas existentes. A operação é local e não publica playlists no YouTube.
 - [x] Executar os testes simulados de biblioteca e Conta Semente (52 aprovados). O recorte dos dois arquivos seed.js teve 100% de linhas, funções e ramificações com Node. A suíte de Conta Semente fica em firefox/tests/seed.test.cjs e exercita as duas variantes.
-- [ ] Validar em Firefox e Edge reais e importar o JSON no SOAA. Conferir ordem, IDs de origem e preservação do progresso de aulas já estudadas.
-- [ ] Integrar os arquivos locais da Biblioteca à publicação do código-fonte da extensão.
+- [x] Testar a Biblioteca com dados sintéticos em perfis temporários do Firefox 162.0.2, Chrome 159.0.8154.113 e Edge 159.0.4402.78. Três vídeos únicos, uma repetição removida e ID estável ao reabrir. O teste capturou o JSON antes do diálogo de download.
+- [x] Validar no importador do SOAA o exemplo JSON obtido no Chrome. Testar em SQLite a atualização de 40/100 para 40/130, arquivamento para 39/129, restauração e reversão após erro.
+- [ ] Fazer uma sessão contínua com download em disco e importação pelo seletor de arquivos no SOAA Desktop instalado.
+- [x] Incluir a Biblioteca, scripts e testes de ambos os navegadores no pacote fonte.
 
 ## Verificação registrada nesta revisão
 
@@ -92,3 +94,10 @@ TrackMyCourse foi avaliado como referência de produto. Não copiamos seu códig
 - `npm.cmd run test:panel` — **40/40 passaram** na execução focada anterior; o código do painel não foi alterado nesta correção.
 - `node --test --experimental-test-coverage --test-concurrency=1 firefox/tests/content-pdf.test.cjs firefox/tests/content-pdf-gaps-otaia.test.cjs` — **32/32 passaram**; o runner reportou 100% linhas, 100% branches e 80% funções para `content-pdf.js`. Statements não são reportados por esta ferramenta.
 - Não foram executados smoke tests em Firefox/Edge reais, perfil de memória real, OAuth real ou integração desktop real nesta revisão. Esses itens continuam pendentes acima.
+
+## Verificação da integração da Conta Semente
+
+- Node 26.13.0, processos separados. Firefox passou em 343 de 343 testes e Chromium em 348 de 348. A execução conjunta também passou em 691 de 691.
+- O recorte de seed.js em cada navegador atingiu 100% das linhas, funções e ramificações. O runner Node não mediu statements.
+- O SOAA passou em 22 testes de interface e importação e 3 testes Rust com SQLite. O TypeScript passou sem erros. A cobertura Rust não foi medida.
+- Consulte o [histórico](CHANGELOG.md) para identificar a versão compatível do aplicativo.
