@@ -1,0 +1,14 @@
+{
+  "name": "extensao-youtube-tecnico-soaa",
+  "version": "2.3.0",
+  "private": false,
+  "type": "commonjs",
+  "license": "GPL-3.0-only",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test:firefox": "node --test --test-concurrency=1 firefox/tests/*.test.cjs",
+    "test:chromium": "node --test --test-concurrency=1 chromium-edge/tests/*.test.cjs",
+    "test:panel": "node --test firefox/tests/content-youtube-panel.test.cjs chromium-edge/tests/content-youtube-panel.test.cjs"
+  },
+  "devDependencies": { "jsdom": "^30.1.0" }
+}

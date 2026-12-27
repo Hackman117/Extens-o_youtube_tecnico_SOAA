@@ -2,6 +2,40 @@
 
 Atualizado junto das duas variantes do pacote. Marque como concluído somente com teste ou evidência descrita.
 
+## Como agentes devem trabalhar
+
+- `firefox/AGENTS.md` e `chromium-edge/AGENTS.md` definem as regras específicas de cada alvo; este arquivo é a fonte única do backlog compartilhado.
+- Antes de editar, informe o comportamento atual, o resultado esperado, os arquivos do seu escopo e o teste que vai demonstrar a mudança.
+- Um agente por arquivo. Não edite a pasta do outro navegador sem combinar a divisão e não duplique o mesmo item em duas listas.
+- Siga TDD: adicione primeiro um teste que falha pelo motivo esperado; depois implemente e rode os testes da variante afetada.
+- Para código novo/alterado, aceite exige teste comportamental e 100% de cobertura nas métricas que o runner realmente fornece. Registre statements como **não medidos** quando a ferramenta não os reportar.
+- Só marque uma tarefa `[x]` com comando/versão/resultado ou evidência manual reproduzível. Mocks não contam como validação em browser real.
+- Preserve alterações locais. Commit e push exigem pedido explícito.
+
+## Próximas tarefas por prioridade
+
+### P0 — fechar o primeiro marco com evidência
+
+- [ ] Reexecutar cobertura focada do painel em Firefox e Chromium/Edge após sincronizar as duas cópias; registrar statements, linhas, funções e branches separadamente e marcar métricas não disponíveis como não medidas.
+- [ ] Executar testes focados e suítes completas de cada variante em processos separados; registrar comandos e contagem real, sem misturar estado global dos harnesses.
+  - 2026-03-26 (agente Codex/OpenCode): baseline antes de correções — Firefox `node --test --test-concurrency=1 firefox/tests/*.test.cjs`: 340 pass / 2 fail (342 testes, 24 suites). Falhas: `firefox/tests/content-pdf-gaps-otaia.test.cjs` (falha no teste, detalhe não capturado no tail) e `firefox/tests/popup.test.cjs` "abre páginas internas..." (TypeError por janela fechada). Chromium `node --test --test-concurrency=1 chromium-edge/tests/*.test.cjs`: falhou com `firefox/tests/store.test.cjs` importado pelo wrapper (default silo `Perfil Chrome/Edge` vs esperado `conta Técnica` por detecção de path). Correções aplicadas nesta sessão: `firefox/tests/store.test.cjs` (detecção `/chromium/i`) e `firefox/tests/popup.test.cjs` (separar instância após `window.close()`); confirmados: store Firefox 8/8, store Chromium 8/8, popup Firefox 56/56. Suítes completas **não reexecutadas** após as correções (pendente).
+- [ ] Compilar e testar a ponte Rust do SOAA para os comandos de foco, endpoints locais e próximo compromisso; registrar a versão do toolchain e não tratar mocks como execução do backend.
+- [ ] Fazer smoke test manual em Firefox e Edge: abrir/fechar painel, estado conectado/offline/demo, Brain Dump, iniciar/pausar/retomar Pomodoro e Deep Focus, retomar vídeo por clique e navegar para fora do vídeo.
+
+### P1 — completar o fluxo no painel
+
+- [ ] Adicionar seletor de curso e matéria no painel, carregado da lista do SOAA; permitir associar vídeo/playlist e confirmar visualmente o vínculo salvo.
+- [ ] Adicionar campo opcional “por que parei”, relacionado à aula e ao foco atual, com persistência local e erro visível quando a ponte estiver indisponível.
+- [ ] Exibir próxima tarefa do planejamento com horário e contexto, evitando alertas duplicados com o SOAA Desktop.
+- [ ] Mostrar quantidade de registros offline e permitir reconciliar/retransmitir a fila com resultado visível; cobrir fila cheia, payload inválido e falha repetida.
+
+### P2 — desempenho, distribuição e manutenção
+
+- [ ] Medir memória em navegador real antes/depois de pelo menos 50 navegações SPA e verificar que listeners, timers e hosts do painel não se acumulam.
+- [ ] Criar roteiro E2E cross-browser repetível e guardar versões do Firefox, Edge, SOAA e sistema operacional usadas na validação.
+- [ ] Auditar licenças, dependências e avisos do pacote separado antes da publicação; manter GPL-3.0-only da extensão separada e MIT do app principal claramente documentadas.
+- [ ] Preparar cópias sincronizadas de Firefox e Chromium/Edge e validar que manifestos, scripts e testes correspondem à mesma revisão antes de release.
+
 ## Concluído nesta rodada
 
 - [x] Criar painel discreto dentro da página de vídeo do YouTube, com isolamento visual via Shadow DOM.
@@ -13,12 +47,16 @@ Atualizado junto das duas variantes do pacote. Marque como concluído somente co
 - [x] Limitar polling do painel ao estado aberto e limpar polling ao fechar, sair da rota ou pagehide.
 - [x] Configurar conteúdo do painel nos manifests Firefox e Chromium/Edge.
 - [x] Criar testes automatizados de comportamento, demo, falhas, navegação SPA e lifecycle.
+- [x] Encerrar o observer, listeners e timer do rastreamento PDF no `pagehide`, depois de disparar o checkpoint final; cobrir com teste de ciclo de vida.
+- [x] Corrigir a exportação da Conta Semente para incluir `seedVersion: 1`, conforme o contrato verificado pelos testes.
 - [x] Separar uma pasta para as extensões e documentar regras dos agentes.
 - [x] Definir GPL-3.0-only para o pacote separado; manter a licença MIT do app principal.
 
 ## Em andamento / precisa de verificação final
 
 - [ ] Fechar 100% statements/linhas/funções/branches do painel novo no recorte instrumentado e registrar número final por navegador.
+  - 2026-03-26 (agente Codex/OpenCode, sessão atual): executado `node --test --experimental-test-coverage --test-concurrency=1 firefox/tests/content-youtube-panel.test.cjs` → 20/20 pass; cobertura do `firefox/content-youtube-panel.js`: lines 100.00%, branches 99.40%, funcs 100.00%, statements **não medido** (runner Node não reporta). Executado `node --test --experimental-test-coverage --test-concurrency=1 chromium-edge/tests/content-youtube-panel.test.cjs` → 20/20 pass; cobertura do `chromium-edge/content-youtube-panel.js`: lines 100.00%, branches 98.80%, funcs 100.00%, statements **não medido**. Observação: cópias do painel divergem (firefox sem guardas `if (opened)`/`if (!polling)` presentes no chromium-edge) — sincronização ainda pendente.
+  - 2026-03-26 (continuação, mesmo agente): tarefa assumida — fechar branch restante do painel (`playlistTitle`) em `firefox/tests/content-youtube-panel.test.cjs` e sincronizar `chromium-edge/content-youtube-panel.js` com `firefox/content-youtube-panel.js` (remover guardas mortas/inalcançáveis via UI que impediam 100% de branches). Também diagnosticar `firefox/tests/content-pdf-gaps-otaia.test.cjs`, que passou 22/22 isolado (falha anterior na suíte completa a reproduzir).
 - [ ] Confirmar cobertura de todos os comandos e ramos novos do background sem misturar execução concorrente dos harnesses Firefox/Chromium.
 - [ ] Compilar e executar testes Rust do backend. O ambiente atual não encontrou `cl.exe`; registrar validação quando toolchain MSVC estiver disponível.
 - [ ] Executar teste real de OAuth/token e dos endpoints HTTP com SOAA desktop em execução; mocks não substituem integração real.
@@ -46,3 +84,11 @@ TrackMyCourse foi avaliado como referência de produto. Não copiamos seu códig
 - [x] Executar os testes simulados de biblioteca e Conta Semente (52 aprovados). O recorte dos dois arquivos seed.js teve 100% de linhas, funções e ramificações com Node. A suíte de Conta Semente fica em firefox/tests/seed.test.cjs e exercita as duas variantes.
 - [ ] Validar em Firefox e Edge reais e importar o JSON no SOAA. Conferir ordem, IDs de origem e preservação do progresso de aulas já estudadas.
 - [ ] Integrar os arquivos locais da Biblioteca à publicação do código-fonte da extensão.
+
+## Verificação registrada nesta revisão
+
+- `npm.cmd run test:firefox` — **342/342 passaram**.
+- `npm.cmd run test:chromium` — **347/347 passaram** (inclui as suítes compartilhadas executadas contra o pacote Chromium/Edge).
+- `npm.cmd run test:panel` — **40/40 passaram** na execução focada anterior; o código do painel não foi alterado nesta correção.
+- `node --test --experimental-test-coverage --test-concurrency=1 firefox/tests/content-pdf.test.cjs firefox/tests/content-pdf-gaps-otaia.test.cjs` — **32/32 passaram**; o runner reportou 100% linhas, 100% branches e 80% funções para `content-pdf.js`. Statements não são reportados por esta ferramenta.
+- Não foram executados smoke tests em Firefox/Edge reais, perfil de memória real, OAuth real ou integração desktop real nesta revisão. Esses itens continuam pendentes acima.

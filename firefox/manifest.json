@@ -1,0 +1,85 @@
+{
+  "manifest_version": 3,
+  "name": "YouTube Técnico → SOAA",
+  "version": "2.3.0",
+  "description": "Acompanha vídeo, documentação web e leitura de PDFs com sincronização local com o SOAA.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "youtube-tecnico-soaa@soaa.local",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["browsingActivity", "websiteActivity", "websiteContent"]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
+  },
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "contextualIdentities",
+    "alarms",
+    "notifications",
+    "downloads",
+    "clipboardWrite",
+    "identity",
+    "menus"
+  ],
+  "host_permissions": [
+    "*://*.youtube.com/*",
+    "https://developer.mozilla.org/*",
+    "https://doc.rust-lang.org/*",
+    "https://docs.rs/*",
+    "https://developer.chrome.com/*",
+    "https://learn.microsoft.com/*",
+    "https://docs.python.org/*",
+    "http://localhost:3333/*",
+    "http://127.0.0.1:3333/*",
+    "*://www.googleapis.com/*"
+  ],
+  "optional_host_permissions": ["http://*/*", "https://*/*", "file:///*"],
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "action": {
+    "default_title": "YouTube Técnico → SOAA",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "48": "icons/icon-48.png",
+      "96": "icons/icon-96.png"
+    }
+  },
+  "icons": {
+    "48": "icons/icon-48.png",
+    "96": "icons/icon-96.png",
+    "128": "icons/icon-128.png"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "commands": {
+    "capture-playlist": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+Y"
+      },
+      "description": "Capturar playlist/vídeo aberto"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://*.youtube.com/*"],
+      "js": ["content.js", "content-youtube.js", "content-youtube-panel.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://developer.mozilla.org/*", "https://doc.rust-lang.org/*", "https://docs.rs/*", "https://developer.chrome.com/*", "https://learn.microsoft.com/*", "https://docs.python.org/*"],
+      "js": ["content-docs.js", "content-pdf.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

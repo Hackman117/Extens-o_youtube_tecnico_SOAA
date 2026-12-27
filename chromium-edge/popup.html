@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>YouTube Técnico → SOAA</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body style="width: 380px">
+    <header class="popup-header">
+      <div class="header-top">
+      <div class="brand"><span class="dot"></span><strong>YouTube Técnico</strong><span class="arrow">→</span><strong>SOAA</strong></div>
+      <div id="connection-indicator" class="connection-indicator" data-state="checking" role="status" aria-live="polite"><i aria-hidden="true"></i><span>Verificando conexão</span></div>
+      </div>
+      <div class="header-tools"><p id="page-kind" class="muted small">Lendo a página…</p><button id="toggle-demo" class="demo-toggle" aria-pressed="false">Modo demo</button></div>
+      <nav class="popup-tabs" role="tablist" aria-label="Seções da extensão">
+        <button id="popup-tab-study" class="popup-tab" type="button" role="tab" aria-controls="panel-study" aria-selected="true">Estudo</button>
+        <button id="popup-tab-youtube" class="popup-tab" type="button" role="tab" aria-controls="panel-youtube" aria-selected="false">YouTube</button>
+        <button id="popup-tab-search" class="popup-tab" type="button" role="tab" aria-controls="panel-search" aria-selected="false">Pesquisar livro</button>
+      </nav>
+    </header>
+
+    <main>
+      <section id="extension-demo" class="demo-panel" hidden>
+        <div class="demo-intro"><span class="demo-kicker">AMBIENTE SIMULADO</span><h1>Teste a sinergia do SOAA</h1><p>Use curso, matéria, aula, anotações e foco sem enviar nada ao YouTube ou ao banco real do SOAA.</p></div>
+        <label class="field">Curso / trilha<select id="demo-course"></select></label>
+        <label class="field">Matéria / etapa<select id="demo-subject"></select></label>
+        <label class="field">Playlist (exemplo)<input id="demo-playlist" value="https://www.youtube.com/playlist?list=PL-SOAA-DEMO" /></label>
+        <label class="field">Vídeo / aula<input id="demo-video-title" value="Aula demonstrativa: aplicação prática" /></label>
+        <div class="demo-progress-card"><div class="demo-progress-label"><strong id="demo-progress-label">0% da aula</strong><span id="demo-progress-time">0:00 / 30:00</span></div><div class="progress"><i id="demo-progress-bar"></i></div><div class="demo-progress-label muted small"><span id="demo-course-progress">Trilha: 0%</span><span id="demo-subject-context">Selecione a matéria</span></div></div>
+        <div class="actions"><button id="demo-add-progress" class="primary">Simular +5 min</button><button id="demo-reset" class="ghost">Reiniciar aula</button></div>
+        <label class="field">Brain Dump / comentário<textarea id="demo-note" rows="3" placeholder="Dúvida da aula, ideia, por que parou…"></textarea></label>
+        <button id="demo-save-note" class="primary">Salvar no caderno demo</button>
+        <section class="demo-focus"><div><span class="demo-kicker">POMODORO + DEEP WORK</span><strong id="demo-focus-clock">25:00</strong><p id="demo-focus-message">Bloco pronto para a matéria selecionada.</p></div><div class="row"><label class="field">Minutos<input id="demo-focus-duration" type="number" min="1" max="90" value="5" /></label><button id="demo-focus-start" class="ghost">Iniciar foco demo</button></div></section>
+        <div class="demo-stats"><div><strong id="demo-notes-count">0</strong><span>anotações demo</span></div><div><strong id="demo-focus-count">0</strong><span>blocos de foco</span></div></div>
+        <section class="book-search"><h2>Pesquisar livro na web</h2><label class="field">Título do livro<input id="demo-book-search-title" type="text" maxlength="200" placeholder="Ex.: Introduction to Flight" /></label><label class="field">Autor (opcional)<input id="demo-book-search-author" type="text" maxlength="200" placeholder="Ex.: John D. Anderson" /></label><button id="demo-book-search" class="ghost" type="button">Pesquisar no Google</button><p id="demo-book-search-status" class="muted small" role="status" aria-live="polite"></p><button id="demo-book-sites-check" class="ghost small" type="button">Verificar sites desta aba</button><p id="demo-book-sites-status" class="muted small" role="status" aria-live="polite"></p><ul id="demo-book-sites-results" class="book-site-results"></ul><p class="muted small">Verde: fonte reconhecida. Vermelho: não verificada; isso não prova ilegalidade. Confira a licença antes de baixar.</p></section>
+        <div class="demo-alert" id="demo-alert" role="status" hidden></div>
+        <section class="demo-note-list"><h2>Brain Dumps recentes</h2><ul id="demo-notes-list"></ul></section>
+        <p class="demo-disclaimer">O modo demo isola todas as alterações nesta extensão. Desative-o para voltar ao acompanhamento real.</p>
+      </section>
+      <section id="panel-study" class="tab-panel" role="tabpanel" aria-labelledby="popup-tab-study">
+      <section class="summary">
+        <h2>Conexão com SOAA</h2>
+        <p id="study-connection" class="muted small">Verificando…</p>
+        <button id="enable-current-site" class="ghost small" type="button">Ativar acompanhamento neste site</button>
+        <p id="study-container" class="muted small"></p>
+        <h3 class="context-heading">Continuar de onde parei</h3>
+        <div id="recent-context" class="recent-context" aria-live="polite"></div>
+        <div id="study-subject-links" class="study-subject-links" hidden>
+          <label class="field">Curso / trilha ativa
+            <select id="study-course"><option value="">Sem curso selecionado</option></select>
+          </label>
+          <label class="field">Etapa / matéria da trilha
+            <select id="study-course-node" disabled><option value="">Selecione um curso</option></select>
+          </label>
+          <label class="field">Matéria em estudo nesta página/vídeo
+            <select id="study-video-subject"><option value="">Sem matéria vinculada</option></select>
+          </label>
+          <label id="study-playlist-subject-wrap" class="field" hidden>Matéria padrão da playlist
+            <select id="study-playlist-subject"><option value="">Sem matéria vinculada</option></select>
+          </label>
+          <p id="study-subject-status" class="muted small" role="status"></p>
+        </div>
+        <button id="resume-video" class="ghost" hidden>Continuar de onde parei</button>
+        <div id="reading-tools" class="reading-tools" hidden>
+          <div class="reading-progress"><i id="reading-progress-bar"></i></div>
+          <p id="reading-position" class="muted small"></p>
+          <div class="actions"><button id="resume-reading" class="ghost">Retomar leitura</button><button id="save-reading" class="ghost">Marcar posição</button></div>
+        </div>
+        <label class="field">Brain dump
+          <textarea id="quick-note" rows="3" placeholder="Anote uma ideia deste material…"></textarea>
+        </label>
+        <label class="field">Página (livros/documentação)
+          <input id="study-page" type="number" min="1" placeholder="Opcional" />
+        </label>
+        <label class="field">Por que parou?
+          <input id="stop-reason" type="text" maxlength="240" placeholder="Opcional: fim do bloco, dúvida, pausa…" />
+        </label>
+        <button id="save-note" class="primary">Salvar anotação</button>
+      </section>
+      </section>
+      <section id="panel-search" class="tab-panel" role="tabpanel" aria-labelledby="popup-tab-search" hidden>
+        <section class="book-search">
+          <h2>Pesquisar livro na web</h2>
+          <label class="field">Título do livro<input id="book-search-title" type="text" maxlength="200" placeholder="Ex.: Introduction to Flight" /></label>
+          <label class="field">Autor (opcional)<input id="book-search-author" type="text" maxlength="200" placeholder="Ex.: John D. Anderson" /></label>
+          <button id="book-search" class="ghost" type="button">Pesquisar no Google</button>
+          <p id="book-search-status" class="muted small" role="status" aria-live="polite"></p>
+          <p class="muted small">Abre resultados da web em uma nova aba. A extensão não baixa livros.</p>
+          <button id="book-sites-check" class="ghost small" type="button">Verificar sites desta aba</button>
+          <p id="book-sites-status" class="muted small" role="status" aria-live="polite"></p>
+          <ul id="book-sites-results" class="book-site-results"></ul>
+          <p class="muted small">Verde: fonte reconhecida. Vermelho: não verificada; isso não prova ilegalidade. Confira a licença antes de baixar.</p>
+        </section>
+      </section>
+      <section id="panel-youtube" class="tab-panel" role="tabpanel" aria-labelledby="popup-tab-youtube" hidden>
+      <section class="summary">
+        <h1 id="playlist-title">—</h1>
+        <p id="playlist-meta" class="muted small"></p>
+        <div class="stats">
+          <div><strong id="stat-total">0</strong><span>vídeos</span></div>
+          <div><strong id="stat-watched">0</strong><span>assistidos</span></div>
+          <div><strong id="stat-minutes">0</strong><span>minutos</span></div>
+        </div>
+        <div class="progress"><i id="progress-bar" style="width: 0%"></i></div>
+      </section>
+
+      <ul id="video-list" class="videos"></ul>
+
+      <div class="row">
+        <label class="check"><input type="checkbox" id="load-all" /> Carregar playlist inteira</label>
+        <button id="rescan" class="ghost small">Escanear de novo</button>
+      </div>
+
+      <div class="actions">
+        <button id="save" class="primary">Salvar na biblioteca</button>
+        <button id="download" class="ghost">Baixar JSON</button>
+      </div>
+      <div class="actions">
+        <button id="send" class="ghost">Enviar para o SOAA</button>
+      </div>
+
+      <label class="field">Endpoint local (opcional)
+        <input id="endpoint" type="url" spellcheck="false" />
+      </label>
+
+      <p id="status" class="status" role="status" hidden></p>
+
+      <p class="muted small">
+        Dica: sem endpoint, use <strong>Baixar JSON</strong> e importe em <strong>Trilhas → Importar do YouTube Técnico</strong>.
+      </p>
+      </section>
+    </main>
+
+    <footer class="row">
+      <button id="open-library" class="link">Biblioteca</button>
+      <button id="open-player" class="link">Player</button>
+      <button id="open-options" class="link">Opções</button>
+    </footer>
+
+    <script src="compat.js"></script>
+    <script src="lib/store.js"></script>
+    <script src="demo.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

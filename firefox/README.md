@@ -1,0 +1,206 @@
+# YouTube Técnico → SOAA (extensão Firefox)
+
+## Leitura de documentação e PDF
+
+A extensão salva posição de rolagem de páginas web, oferece retomada por banner e envia checkpoints ao SOAA local. PDFs servidos dentro de uma página (por exemplo, leitores PDF.js) são registrados no banco SQLite com página atual, total conhecido, matéria/curso e anotações por página. A fila de `browser.storage.local` retransmite os POSTs quando o SOAA volta a responder.
+
+O content script não consegue entrar em páginas internas protegidas do visualizador nativo (`chrome-extension://`, `edge://` ou `about:`). Para PDFs locais, habilite **Permitir acesso a URLs de arquivo** nas configurações da extensão; mesmo assim, alguns navegadores abrem o PDF em um visualizador interno isolado. Nesses casos, a extensão não pode ler a página e a captura automática não fica disponível. Abra o PDF em um leitor web acessível ou registre a página pelo SOAA.
+
+O acompanhamento começa nos domínios de documentação listados no manifesto. Para outro site, abra o popup e escolha **Ativar acompanhamento neste site**; a extensão solicita permissão opcional para aquele domínio e injeta os scripts na aba atual. URL/título e posição são sincronizados; o texto só é enviado quando você aciona a captura de trecho/anotação.
+
+Captura **playlists**, **vídeos assistidos** e **minutos cobertos** do YouTube e
+exporta tudo em JSON para importar na tela **Trilhas** do SOAA.
+
+- Manifest V3, pensado para **Firefox 140+** (usa `background.scripts`, `browser.*` e `identity`).
+- Progresso, notas rápidas e trechos selecionados são enviados apenas à ponte local do SOAA em `127.0.0.1:3333`; quando o app estiver fechado, os envios aguardam na fila local do Firefox.
+- As permissões adicionais de site são solicitadas sob demanda. Os dados de estudo são enviados à aplicação SOAA local; a extensão não os sincroniza para uma nuvem.
+- Os recursos opcionais de API/OAuth fazem chamadas ao Google/YouTube para metadados e playlists. Eles não são necessários para testar o rastreamento local; desligue-os/não configure credenciais se quiser limitar o teste à ponte local.
+- A ponte com o app é **JSON** (arquivo). O POST para `127.0.0.1:47831` é opcional e só funciona
+  se você tiver um receptor local rodando.
+
+## Instalar (temporário, para desenvolvimento)
+
+1. Abra `about:debugging#/runtime/this-firefox` (não use “Instalar complemento de arquivo” para o XPI de desenvolvimento).
+2. Clique em **Carregar complemento temporário…**.
+3. Selecione `firefox/manifest.json`.
+4. Fixe o ícone na barra de ferramentas (⚙ → Fixar).
+5. No SOAA, use **Configurações → Conectar extensão** para copiar o código temporário. Abra as opções da extensão e cole em **Conexão autenticada com o SOAA**. Repita após reiniciar o desktop; o código expira ao fechar o aplicativo.
+
+> O complemento temporário some ao fechar o Firefox. Um `.xpi` feito localmente não é assinado e o Firefox Release o rejeita como “corrompido”; para instalação permanente, o pacote precisa ser assinado pela Mozilla (AMO). A opção de assinatura desativada existe apenas no Developer Edition/Nightly e não é o fluxo recomendado.
+
+## O que ela faz
+
+### Modo demo do popup
+
+Use **Modo demo** no cabeçalho para testar a seleção de curso e matéria, avanço de uma aula fictícia, comentários/Brain Dumps e um temporizador Pomodoro/Deep Work acelerado. As notas e o timer de demonstração ficam em uma chave de armazenamento separada; checkpoints reais e contagem de vídeos são suspensos enquanto o modo demo estiver ligado. Desative-o para retomar o fluxo conectado ao SOAA.
+
+| Recurso | Onde | O que acontece |
+| --- | --- | --- |
+| Capturar playlist aberta | popup / menu de contexto / `Ctrl+Shift+Y` | Lê título, canal, vídeos, durações e marcações de “assistido” |
+| Carregar playlist inteira | popup → *Carregar playlist inteira* | Rola a página até carregar todos os itens |
+| Importar por URL | Biblioteca | Usa a YouTube Data API v3 (se houver key) ou abre a playlist em segundo plano e faz scraping |
+| Descobrir cursos | Biblioteca → Cursos universitários em vídeo | Filtra o catálogo inicial MIT/Harvard e pesquisa playlists públicas por tema via YouTube Data API v3 |
+| Acompanhar playlist encontrada | resultado de pesquisa → *Acompanhar playlist* | Importa metadados e aulas da playlist escolhida; depois rastreia checkpoints pelo player visível |
+| Minhas playlists | Biblioteca | OAuth Google → lista playlists da conta (inclusive privadas) |
+| Checkpoints do SOAA | qualquer `/watch` | Lê posição, playlist e contêiner e grava no banco local; não automatiza ações de engajamento |
+| Documentação | popup em HTTPS ou Ctrl+Shift+S | Salva trecho selecionado, URL e rolagem como marcador local |
+| Pesquisa de livros | popup → Pesquisar livro na web | Informa título/autor e abre uma busca ampla; a pedido, lista domínios da pesquisa Google: verde para fontes reconhecidas e vermelho para não verificadas (não significa ilegalidade); sem downloads |
+| Histórico assistido | Biblioteca / Opções | Abre `/feed/history`, rola e marca os vídeos vistos nas playlists salvas |
+| Player embutido | Biblioteca → *Player* | Fila da playlist, progresso automático e marcação ao chegar a 95% |
+| Exportar | Biblioteca / popup | Gera o JSON v2 (`{playlists:[…]}`) para importar no SOAA |
+
+O botão **Continuar de onde parei** altera o `currentTime` do player aberto após ação explícita do usuário. A extensão não clica em Like/Subscribe nem inicia reprodução oculta; para um teste estritamente de leitura, ignore o botão de retomada e use só checkpoints.
+
+### Descobrir uma playlist universitária
+
+1. Configure a API key do YouTube Data API v3 em **Opções**.
+2. Na Biblioteca, digite um tema (por exemplo, `eletrônica`, `mecatrônica`, `física` ou `Harvard CS50`) e clique **Pesquisar playlists**.
+3. Leia título, canal e descrição dos resultados; clique **Acompanhar playlist** só no curso que deseja adicionar.
+4. A extensão importa a lista de aulas para a biblioteca local e registra o progresso quando você assiste no YouTube normalmente.
+
+A pesquisa usa [`search.list`](https://developers.google.com/youtube/v3/docs/search/list) com `type=playlist`; não precisa login OAuth para resultados públicos, mas precisa de uma API key configurada e sujeita à quota do projeto Google. A importação lê os itens pela [`playlistItems.list`](https://developers.google.com/youtube/v3/docs/playlistItems/list). O MIT OpenCourseWare fornece páginas oficiais de curso, não uma API pública de playlists usada aqui; por isso o SOAA mantém algumas referências verificadas e usa a API oficial do YouTube para pesquisa mais ampla. A opção **Abrir busca no YouTube** continua disponível como alternativa manual.
+
+O backlog de expansão e os critérios de aceite/teste estão em [`docs/testing/extensao-youtube-tecnico-tarefas.md`](../../docs/testing/extensao-youtube-tecnico-tarefas.md).
+
+“Popular dados” significa importar metadados e vídeos de uma playlist escolhida. A extensão não abre um lote de vídeos nem inicia reprodução em segundo plano: isso evitaria navegação que poderia gerar tráfego ou visualizações não iniciadas pelo estudante. Depois da importação, cada vídeo segue o rastreamento normal do player visível.
+
+## Opções (aba Opções da extensão)
+
+- **Silo / conta** — vai no campo “onde estou assistindo”. Ex.: `conta Técnica` vira
+  `YouTube — NetworkChuck (conta Técnica)` na etapa da trilha.
+- **Endpoint local** — opcional (`http://127.0.0.1:47831/import`). Sem receptor, use o JSON.
+- **SOAA Desktop** — a ponte local em `127.0.0.1:3333` recebe progresso e notas; com o app fechado, a extensão os mantém em fila no armazenamento local.
+- **API key (YouTube Data API v3)** — permite importar playlists públicas por URL sem abrir aba.
+  Crie em Google Cloud → APIs e serviços → Credenciais → Chave de API.
+- **Client ID OAuth** — para “Minhas playlists”. Cadastre também o *Redirect URI* mostrado na tela
+  (algo como `https://<id>.extensions.allizom.org/`) no Google Cloud → Credenciais → OAuth client ID
+  (tipo *Web application*), com escopo `youtube.readonly`.
+- **Histórico** — o YouTube não expõe o histórico via API; a extensão lê `/feed/history` na página.
+  É preciso estar logado no YouTube naquele navegador.
+
+> O token OAuth do Firefox é de curta duração (~1 h) e não usa refresh token. Quando expirar,
+> basta clicar em **Conectar conta Google** novamente.
+
+## Fluxo recomendado
+
+1. Abra a playlist no YouTube e use o popup → **Salvar na biblioteca** (ou importe por URL).
+2. Assista normalmente: a extensão salva checkpoints do player enquanto o vídeo toca.
+3. De tempos em tempos, **Importar histórico** para marcar o que já foi visto.
+4. Na Biblioteca, clique em **Exportar tudo** (ou **Exportar** em uma playlist).
+5. No SOAA: **Trilhas → Importar playlists assistidas** → selecione o JSON.
+
+## Primeiro teste local da ponte
+
+1. Inicie o SOAA Desktop e confirme que a ponte mostra estado conectado no popup.
+2. Em Firefox, abra `about:debugging#/runtime/this-firefox` → **Carregar complemento temporário…** → escolha `manifest.json` nesta pasta.
+3. Abra um vídeo normal do YouTube, reproduza por pelo menos 10 segundos e pause. O checkpoint deve aparecer em **Materiais web** do SOAA.
+4. Feche o SOAA, pause outro vídeo e confira que o popup indica envio enfileirado. Reabra o SOAA e aguarde o ciclo de retry (até 1 minuto).
+5. Em uma página de documentação permitida, selecione texto e use o atalho indicado no popup para testar marcador e nota.
+
+Este é um roteiro de teste manual. A pasta ainda precisa ser validada em uma sessão real do Firefox, incluindo permissões/CORS, reinstalação temporária e reconexão da fila.
+
+Cada playlist vira uma trilha `YouTube — <título>` (modo híbrido) e cada vídeo vira uma etapa:
+
+- recurso `youtube_tecnico`, unidade `minutos`;
+- `progressCurrent` = minutos cobertos, `progressTotal` = duração;
+- `whereLabel` = `YouTube — <canal> (<silo>)`;
+- vídeos com 95%+ entram como **concluídos**.
+
+## Contrato do JSON (v2)
+
+```json
+{
+  "source": "youtube-tecnico-soaa",
+  "version": 2,
+  "exportedAt": "2026-11-11T12:00:00.000Z",
+  "silo": "conta Técnica",
+  "playlists": [
+    {
+      "id": "PLxxxxxxxx",
+      "title": "Redes para devs",
+      "channel": "NetworkChuck",
+      "url": "https://www.youtube.com/playlist?list=PLxxxxxxxx",
+      "silo": "conta Técnica",
+      "platform": "youtube",
+      "videoCount": 2,
+      "watchedCount": 1,
+      "totalMinutes": 60,
+      "videos": [
+        {
+          "id": "dQw4w9WgXcQ",
+          "title": "TCP/IP em 30 minutos",
+          "durationSeconds": 1800,
+          "watched": true,
+          "progressPercent": 100,
+          "watchedSeconds": 1800,
+          "position": 0,
+          "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        }
+      ]
+    }
+  ]
+}
+```
+
+O app também aceita o formato antigo `{playlist, videos}` e listas diretas de playlists.
+
+Exemplo pronto: [`sample-export.json`](./sample-export.json).
+
+## Estrutura
+
+```
+manifest.json     manifesto MV3 (Firefox)
+background.js     API do YouTube, scraping, OAuth, histórico, cronômetro, roteador soaa:*
+content.js        leitura de playlist/watch, cronômetro e leitura do histórico
+lib/store.js      window.SOAA — armazenamento, normalização e exportação
+popup.*           captura da aba atual e envio/exportação
+library.*         playlists salvas, importação por URL, OAuth e exportação
+options.*         configurações, OAuth, histórico e dados locais
+player.*          player embutido com fila e progresso automático
+icons/            ícones 48/96/128
+```
+
+## Limitações conhecidas
+
+- Não funciona no Chromium como está: o Chromium exige `service_worker` no lugar de
+  `background.scripts` (fácil de adaptar, mas o alvo é o Firefox).
+- O scraping depende do DOM do YouTube; se o layout mudar, os seletores em `content.js` precisam
+  de ajuste. Nesse caso a API key + OAuth continuam funcionando para metadados.
+- A API do YouTube não fornece histórico nem “assistido”; por isso o cronômetro e a leitura de
+  `/feed/history`.
+- Playlists privadas (“Assistir mais tarde”, “Curtidas”) só via scraping autenticado, não pela API.
+
+## Problemas comuns
+
+| Sintoma | Causa provável | Solução |
+| --- | --- | --- |
+| “Recarregue a página do YouTube (F5)” | content script ainda não injetado | recarregue a aba |
+| “Sem credencial” ao importar URL | sem API key e página bloqueou o scraping | informe a API key ou abra a playlist e use o popup |
+| OAuth retorna `redirect_uri_mismatch` | Redirect URI não cadastrada | copie a URI em Opções e cadastre no Google Cloud |
+| “SOAA offline” | app desktop fechado ou porta local indisponível | a fila tenta reenviar a cada 30 segundos; deixe SOAA aberto para sincronizar |
+| Minutos não sobem | vídeo pausado/aba em segundo plano | mantenha o vídeo tocando; o envio ocorre a cada ~15 s |
+
+
+## Modos e vínculo de estudo (SOAA)
+
+- **YouTube Técnico:** acompanha somente metadados e tempo do player visível; associa vídeo ou playlist a matéria/curso/etapa. A associação por vídeo tem precedência sobre a da playlist e é mantida localmente na extensão até sincronizar com o desktop.
+- **PDF/Livro:** PDFs acessíveis pela página podem gravar página, progresso e notas por página. Visualizadores nativos protegidos podem bloquear a captura; nesses casos o popup ainda pode guardar um checkpoint aproximado, sem leitura automática do documento.
+- **Documentação Web:** acompanha posição e título, remove parâmetros de URL com credenciais antes de enviar, permite retomar leitura e capturar texto só após ação explícita do usuário.
+- **Contexto:** o Firefox pode informar o nome do contêiner atual, mas a extensão não cria contêineres nem atribui automaticamente matérias a eles. Configure os silos manualmente no Firefox.
+- O popup usa o background como ponte autenticada para chamadas locais. A fila persiste no armazenamento da extensão e tenta novamente com backoff crescente. O timer do SOAA ainda não tem canal WebSocket; o popup não sincroniza o cronômetro em tempo real.
+
+## Testes automatizados
+
+Os testes da camada Firefox executam os scripts num `vm` do Node, com APIs do navegador simuladas. Eles cobrem os contratos locais, não substituem smoke tests no Firefox real. O popup também tem testes de integração para pesquisa de livro: entrada, URL aberta, erro da API de abas e modo demo.
+
+```powershell
+npm.cmd run test:extension:firefox
+npm.cmd run test:extension:firefox:coverage
+```
+
+- `npm run test:extension:firefox` executa **312 testes** em 22 suítes.
+- `npm run test:extension:firefox:coverage` executa a mesma suíte com thresholds de **100%** para linhas, branches e funções nos **12 scripts** do recorte (`background.js`, `content.js`, `content-docs.js`, `content-pdf.js`, `content-youtube.js`, `course-catalog.js`, `demo.js`, `library.js`, `options.js`, `player.js`, `popup.js` e `lib/store.js`). O resultado atual é **100% em linhas, branches e funções** nos 12 scripts.
+- `npm run test:extension:chromium:coverage` executa **317 testes** em 23 suítes e mede **100% em linhas, branches e funções** nos 13 scripts da variante Chromium, incluindo `compat.js` e `course-catalog.js`.
+- O runner nativo do Node mede linhas, branches e funções; ele **não publica statement coverage** — statements são **não expostos**, não 100%. A cobertura cobre os contratos com APIs simuladas e não substitui um smoke test no Firefox real.
+
+As suítes compartilhadas em `tests/` são reutilizadas pela variante Chromium via `SOAA_EXTENSION_ROOT` e wrappers em `chromium-edge/tests/`.

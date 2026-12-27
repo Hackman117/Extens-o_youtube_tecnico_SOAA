@@ -1,0 +1,84 @@
+{
+  "source": "youtube-tecnico-soaa",
+  "version": 2,
+  "exportedAt": "2026-11-11T12:00:00.000Z",
+  "silo": "conta Técnica",
+  "playlists": [
+    {
+      "id": "PLsoaaDemoRedes",
+      "title": "Redes para devs (demo)",
+      "channel": "NetworkChuck",
+      "url": "https://www.youtube.com/playlist?list=PLsoaaDemoRedes",
+      "silo": "conta Técnica",
+      "platform": "youtube",
+      "videoCount": 3,
+      "watchedCount": 1,
+      "totalMinutes": 75,
+      "videos": [
+        {
+          "id": "dQw4w9WgXcQ",
+          "title": "TCP/IP em 30 minutos",
+          "durationSeconds": 1800,
+          "watched": true,
+          "progressPercent": 100,
+          "watchedSeconds": 1800,
+          "position": 0,
+          "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        },
+        {
+          "id": "9bZkp7q19f0",
+          "title": "DNS explicado na prática",
+          "durationSeconds": 1500,
+          "watched": false,
+          "progressPercent": 40,
+          "watchedSeconds": 600,
+          "position": 1,
+          "url": "https://www.youtube.com/watch?v=9bZkp7q19f0"
+        },
+        {
+          "id": "kJQP7kiw5Fk",
+          "title": "HTTP, TLS e proxies",
+          "durationSeconds": 1200,
+          "watched": false,
+          "progressPercent": 0,
+          "watchedSeconds": 0,
+          "position": 2,
+          "url": "https://www.youtube.com/watch?v=kJQP7kiw5Fk"
+        }
+      ]
+    },
+    {
+      "id": "PLsoaaDemoLinux",
+      "title": "Linux essencial (demo)",
+      "channel": "Learn Linux TV",
+      "url": "https://www.youtube.com/playlist?list=PLsoaaDemoLinux",
+      "silo": "conta Técnica",
+      "platform": "youtube",
+      "videoCount": 2,
+      "watchedCount": 0,
+      "totalMinutes": 50,
+      "videos": [
+        {
+          "id": "ZtqBQ68cfJc",
+          "title": "Permissões, donos e grupos",
+          "durationSeconds": 1500,
+          "watched": false,
+          "progressPercent": 12,
+          "watchedSeconds": 180,
+          "position": 0,
+          "url": "https://www.youtube.com/watch?v=ZtqBQ68cfJc"
+        },
+        {
+          "id": "gd7BfuQ1b04",
+          "title": "systemd e serviços",
+          "durationSeconds": 1500,
+          "watched": false,
+          "progressPercent": 0,
+          "watchedSeconds": 0,
+          "position": 1,
+          "url": "https://www.youtube.com/watch?v=gd7BfuQ1b04"
+        }
+      ]
+    }
+  ]
+}

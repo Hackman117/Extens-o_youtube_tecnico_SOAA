@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Biblioteca · YouTube Técnico → SOAA</title>
+    <link rel="stylesheet" href="app.css" />
+    <style>
+      body { max-width: 1000px; margin: 0 auto; }
+      .playlist { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+      .playlist-head { display: flex; gap: 10px; align-items: flex-start; }
+      .playlist-head input[type="checkbox"] { margin-top: 3px; }
+      .playlist-title { display: grid; gap: 2px; min-width: 0; }
+      .playlist-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .playlist-actions { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+      .playlist-actions button { padding: 5px 8px; font-size: 11px; }
+      .toolbar { display: grid; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--border); background: var(--panel-2); position: sticky; top: 0; z-index: 2; }
+      .toolbar .row { gap: 6px; }
+      .results { display: grid; gap: 6px; }
+      .results button { text-align: left; }
+      .university-catalog { display: grid; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+      .university-catalog-controls { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(150px, 220px) auto; gap: 8px; }
+      .university-catalog-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+      .university-course { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+      .university-course h3 { margin: 0; font-size: 15px; }
+      .university-course-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+      .youtube-playlist-results { display: grid; gap: 8px; }
+      .youtube-search-result { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
+      .youtube-search-result > div { min-width: 0; flex: 1; }
+      .youtube-search-result strong { display: block; }
+      .study-link-defaults, .playlist-link { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+      .study-link-defaults select, .playlist-link select { min-width: 150px; flex: 1; }
+      .playlist-link button { padding: 5px 8px; font-size: 11px; }
+      #playlists { display: grid; gap: 10px; padding: 16px; }
+      .empty { padding: 40px 16px; text-align: center; color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><span class="dot"></span><strong>Biblioteca do YouTube Técnico</strong></div>
+      <p class="muted small">Playlists capturadas, progresso automático e exportação para o SOAA.</p>
+    </header>
+
+    <section class="toolbar">
+      <div class="row">
+        <input id="url" type="url" placeholder="Cole a URL da playlist: https://www.youtube.com/playlist?list=PL…" />
+        <button id="import" class="primary">Importar URL</button>
+      </div>
+      <div class="row">
+        <button id="my-playlists" class="ghost">Minhas playlists (Google)</button>
+        <button id="scan-history" class="ghost">Importar histórico</button>
+        <button id="export-all" class="ghost">Exportar tudo</button>
+        <input id="search" type="search" placeholder="Filtrar por título ou canal…" />
+      </div>
+      <p id="status" class="status" role="status" hidden></p>
+      <div id="results" class="results"></div>
+    </section>
+
+    <section class="university-catalog" id="university-catalog" aria-labelledby="university-catalog-title">
+      <div>
+        <h2 id="university-catalog-title">Cursos universitários em vídeo</h2>
+        <p class="muted small">Playlists públicas de MIT OpenCourseWare e Harvard CS50. Pesquise por universidade, curso ou matéria; importar adiciona a playlist à biblioteca para acompanhar o progresso.</p>
+      </div>
+      <div class="university-catalog-controls">
+        <input id="university-search" type="search" placeholder="Ex.: física, programação, Harvard…" aria-label="Pesquisar cursos universitários" />
+        <select id="university-subject" aria-label="Filtrar cursos por matéria"><option value="">Todas as matérias</option></select>
+        <button id="university-search-api" class="primary" type="button">Pesquisar playlists</button>
+        <button id="university-search-web" class="ghost" type="button">Abrir busca no YouTube</button>
+      </div>
+      <div class="study-link-defaults" aria-label="Vínculo padrão para novas playlists importadas">
+        <select id="import-subject" aria-label="Matéria padrão para importar playlist">
+          <option value="">Sem matéria padrão</option>
+        </select>
+        <select id="import-course" aria-label="Curso padrão para importar playlist">
+          <option value="">Sem curso padrão</option>
+        </select>
+        <select id="import-step" aria-label="Etapa padrão para importar playlist" disabled>
+          <option value="">Selecione um curso</option>
+        </select>
+      </div>
+      <p id="study-context-status" class="muted small" role="status"></p>
+      <p id="university-search-status" class="status" role="status" hidden></p>
+      <div id="youtube-playlist-results" class="youtube-playlist-results" aria-live="polite"></div>
+      <div id="university-catalog-list" class="university-catalog-list"></div>
+      <p id="university-catalog-empty" class="muted small" hidden>Nenhum curso do catálogo corresponde à busca.</p>
+      <p class="muted small">A pesquisa de playlists usa a YouTube Data API v3 e precisa de uma API key nas opções. A extensão só importa vídeos depois que você escolhe uma playlist; não abre nem reproduz aulas em lote.</p>
+    </section>
+
+    <section class="toolbar" aria-labelledby="seed-heading">
+      <h2 id="seed-heading">Conta Semente · Emendar playlists</h2>
+      <p class="muted small">Crie uma trilha ou reabra uma existente para atualizar as aulas das playlists originais. A primeira ocorrência de cada vídeo será mantida. O JSON começa sem progresso e não publica nada no YouTube.</p>
+      <label for="seed-saved">Trilhas salvas neste navegador</label>
+      <div class="row">
+        <select id="seed-saved"><option value="">Nova trilha</option></select>
+        <button class="ghost" id="seed-open" disabled>Reabrir trilha</button>
+      </div>
+      <p class="muted small">Marque pelo menos duas playlists na ordem desejada. Para modificar uma trilha, reabra-a antes de alterar a seleção e gerar outra prévia.</p>
+      <button class="ghost" id="seed-preview">Prévia da trilha</button>
+      <p role="status" id="seed-status"></p>
+      <div id="seed-result" hidden>
+        <p id="seed-order"></p>
+        <label for="seed-title">Nome da trilha</label>
+        <input id="seed-title" type="text" />
+        <ol id="seed-videos" style="max-height:16rem;overflow:auto"></ol>
+        <p id="seed-action" class="muted small"></p>
+        <button class="primary" id="seed-export">Salvar e exportar JSON</button>
+        <button class="ghost" id="seed-copy" hidden>Salvar cópia e exportar JSON</button>
+        <button class="ghost" id="seed-cancel">Cancelar</button>
+      </div>
+    </section>
+    <section id="playlists"></section>
+    <div id="empty" class="empty" hidden>
+      Nenhuma playlist salva ainda. Importe por URL, use o popup numa playlist aberta ou conecte sua conta Google.
+    </div>
+
+    <script src="compat.js"></script>
+    <script src="lib/store.js"></script>
+    <script src="course-catalog.js"></script>
+    <script src="library.js"></script>
+    <script src="seed.js"></script>
+  </body>
+</html>

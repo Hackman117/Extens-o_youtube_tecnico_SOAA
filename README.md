@@ -44,7 +44,7 @@ Abra o painel na página da aula para consultar o contexto do SOAA sem trocar de
 
 ## Instalação
 
-Esta primeira publicação contém a documentação e as ilustrações. Para carregar a extensão, use uma cópia de desenvolvimento que contenha as pastas indicadas abaixo.
+Baixe ou clone este repositório e escolha a pasta do navegador. O código da extensão está em [firefox](firefox/) e [chromium-edge](chromium-edge/). Para atualizar trilhas, use também o importador da Conta Semente no [SOAA Desktop](https://github.com/Hackman117/SOAA-Sistema_Operacional_de_Autodidatismo_Avan-ado.).
 
 ### Firefox
 
@@ -96,6 +96,17 @@ No canal de destino, abra o link da playlist e salve-a na biblioteca. Assim, voc
 
 [Como preparar, emendar e distribuir playlists](YOUTUBE-TECNICO.md#conta-semente).
 
+### Atualizar uma trilha no SOAA
+
+1. Na **Biblioteca**, marque pelo menos duas playlists na ordem desejada. Clique em **Prévia da trilha**. Confira as aulas e as repetições removidas.
+2. Dê um nome à trilha e selecione **Salvar e exportar JSON**. A extensão guarda a seleção no perfil atual do navegador. Nenhuma conta Google adicional é necessária.
+3. No SOAA, entre em **Trilhas**, selecione o JSON e confira a prévia antes de importar.
+4. Para incorporar aulas novas, atualize as playlists na biblioteca. Selecione o nome salvo, clique em **Reabrir trilha** e depois em **Atualizar e exportar JSON**. Ao importar novamente, escolha **Atualizar trilha** para manter o histórico ou **Criar cópia independente** para começar outra trilha.
+
+Se 40 das 100 aulas foram concluídas, adicionar 30 mantém 40 de 130. Uma aula que sai de todas as playlists passa para uma trilha pausada chamada **Arquivo**. Se voltar, recupera o histórico. A edição manual do endereço de um vídeo pode impedir a atualização segura. Nesse caso, crie uma cópia.
+
+A atualização ocorre pela troca do arquivo JSON. A extensão não publica vídeos no YouTube nem monitora as playlists na nuvem. Evite editar a mesma trilha em duas abas ao mesmo tempo.
+
 ## Privacidade e funcionamento offline
 
 - O aplicativo guarda os registros em SQLite. A extensão se comunica com a ponte local autenticada em `127.0.0.1:3333`.
@@ -105,14 +116,14 @@ No canal de destino, abra o link da playlist e salve-a na biblioteca. Assim, voc
 
 ## Desenvolvimento
 
-Consulte as [regras de contribuição](AGENTS.md), o [backlog](BACKLOG.md) e a [memória do projeto](YOUTUBE-TECNICO.md). O painel usa Shadow DOM. Cada navegador tem seu próprio pacote e o servidor local fica no repositório do SOAA.
+Consulte as [regras gerais para agentes](AGENTS.md), as regras específicas de [`firefox/`](firefox/AGENTS.md) e [`chromium-edge/`](chromium-edge/AGENTS.md), o [backlog compartilhado](BACKLOG.md) e a [memória do projeto](YOUTUBE-TECNICO.md). O painel usa Shadow DOM. Cada navegador tem seu próprio pacote e o servidor local fica no repositório do SOAA.
 
 ## Testes
 
 Requer Node.js 22 ou superior e npm.
 
 ```powershell
-npm install
+npm ci
 npm run test:firefox
 npm run test:chromium
 npm run test:panel

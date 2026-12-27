@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Opções · YouTube Técnico → SOAA</title>
+    <link rel="stylesheet" href="app.css" />
+    <style>
+      body { max-width: 820px; margin: 0 auto; }
+      .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .card h2 { margin-top: 0; }
+      .kv { display: flex; justify-content: space-between; gap: 10px; font-size: 11px; padding: 4px 0; border-bottom: 1px dashed #1c2b40; }
+      .kv:last-child { border-bottom: 0; }
+      .kv strong { color: var(--text); }
+      @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><span class="dot"></span><strong>YouTube Técnico → SOAA</strong></div>
+      <p class="muted small">Configuração de captura, API do YouTube, OAuth e histórico.</p>
+    </header>
+
+    <main>
+      <section class="card">
+        <h2>Conexão autenticada com o SOAA</h2>
+        <label class="field">Código temporário copiado em Configurações do SOAA
+          <input id="soaa-token" type="password" autocomplete="off" spellcheck="false" placeholder="Cole o código desta execução do aplicativo" />
+        </label>
+        <p class="muted small">O código é renovado quando o SOAA reinicia. Dados só são enviados ao servidor local em 127.0.0.1.</p>
+      </section>
+      <section class="card">
+        <h2>Captura e trilha</h2>
+        <div class="grid2">
+          <label class="field">Silo / conta (vai em “onde estou assistindo”)
+            <input id="silo" type="text" placeholder="conta Técnica" />
+          </label>
+          <label class="field">Endpoint local (opcional)
+            <input id="endpoint" type="url" placeholder="http://127.0.0.1:47831/import" />
+          </label>
+        </div>
+        <p class="muted small">
+          O silo é anexado ao nome do canal nas etapas da trilha — ex.: “YouTube — NetworkChuck (conta Técnica)”.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>YouTube Data API v3 (opcional)</h2>
+        <label class="field">API key do Google Cloud
+          <input id="api-key" type="text" spellcheck="false" placeholder="AIza…" />
+        </label>
+        <p class="muted small">
+          Permite importar playlists <strong>públicas</strong> por URL sem abrir aba do YouTube (até a cota diária).
+          Sem a key, a extensão lê a playlist pela página aberta.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>Conta Google (OAuth)</h2>
+        <label class="field">Client ID OAuth (Google Cloud → Credenciais)
+          <input id="client-id" type="text" spellcheck="false" placeholder="1234567890-abc.apps.googleusercontent.com" />
+        </label>
+        <label class="field">Redirect URI para cadastrar no Google Cloud
+          <span class="row">
+            <input id="redirect-uri" type="text" readonly />
+            <button id="copy-redirect" class="ghost" type="button">Copiar</button>
+          </span>
+        </label>
+        <div class="row">
+          <button id="oauth-connect" class="primary" type="button">Conectar conta Google</button>
+          <button id="oauth-disconnect" class="ghost" type="button">Desconectar</button>
+        </div>
+        <p id="oauth-status" class="status" role="status">Verificando…</p>
+        <p class="muted small">
+          OAuth libera “Minhas playlists” (inclusive privadas). O histórico assistido é lido da página
+          <code>/feed/history</code>, porque a API do YouTube não expõe o histórico de exibição.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>Histórico de vídeos assistidos</h2>
+        <div class="row">
+          <button id="scan-history" class="ghost" type="button">Importar histórico do YouTube</button>
+        </div>
+        <p id="history-status" class="status" role="status">Nenhuma leitura ainda.</p>
+        <p class="muted small">
+          Abre <code>youtube.com/feed/history</code> em segundo plano, rola a página e marca como assistidos
+          os vídeos encontrados nas playlists importadas.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>Dados locais</h2>
+        <div class="kv"><span>Playlists salvas</span><strong id="count-playlists">0</strong></div>
+        <div class="kv"><span>Vídeos rastreados (cronômetro)</span><strong id="count-watch">0</strong></div>
+        <div class="kv"><span>Vídeos no histórico</span><strong id="count-history">0</strong></div>
+        <div class="row" style="margin-top: 8px">
+          <button id="clear-data" class="ghost" type="button">Limpar dados da extensão</button>
+        </div>
+      </section>
+
+      <p id="status" class="status" role="status" hidden></p>
+
+      <p class="muted small">
+        Atalho: <code>Ctrl+Shift+Y</code> captura a playlist aberta. Clique direito na página do YouTube →
+        “Capturar playlist para o SOAA”.
+      </p>
+    </main>
+
+    <script src="lib/store.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>
