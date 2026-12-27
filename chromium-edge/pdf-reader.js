@@ -172,7 +172,7 @@ async function saveInk() {
       paintInk();
       return status(source.id ? "Resolução salva neste navegador." : "Anotação salva só neste navegador. Tamanho acima do limite de sincronização.");
     }
-    const reply = await browser.runtime.sendMessage({ type: "soaa:study:pdf-note", payload: {
+    const reply = await sendPdfMessage({ type: "soaa:study:pdf-note", payload: {
       sourceUrl: item.meta.sourceUrl, pdfId: item.meta.pdfId ?? null, pageNumber: source.page, content
     } });
     if (book !== item || current !== page || snapshot !== inkStrokes) return;
@@ -195,6 +195,15 @@ async function saveToolPreferences() {
   else if (result === "demo-changed") status("O modo de estudo mudou. Reabra o documento para salvar as ferramentas.");
 }
 
+async function sendPdfMessage(message) {
+  try {
+    return await browser.runtime.sendMessage(message);
+  } catch {
+    // O armazenamento local já terminou. Sem confirmação não presumir envio ou fila.
+    return {ok:false, unavailable:true};
+  }
+}
+
 function save() {
   const item = book;
   const position = current;
@@ -207,8 +216,9 @@ function save() {
     const {extensionDemoEnabled} = await browser.storage.local.get("extensionDemoEnabled");
     if (extensionDemoEnabled) return report("Modo demo ativo. A leitura não foi gravada.");
     await browser.storage.local.set({[item.key]:page});
-    const reply = await browser.runtime.sendMessage({type:"soaa:study:pdf-register",payload});
+    const reply = await sendPdfMessage({type:"soaa:study:pdf-register",payload});
     const prefix = "Página " + page + " de " + payload.totalPages;
+    if (reply?.unavailable) return report(prefix + " · salva neste navegador. Serviço da extensão indisponível. Para reenviar, clique em Marcar leitura.");
     report(prefix + (reply?.queued ? " · salva neste navegador, aguardando o SOAA."
       : reply?.ok && !reply.demo ? " · sincronizada com o SOAA." : " · salva apenas neste navegador."));
   }).catch(() => report("Não foi possível confirmar o envio. Tente marcar a leitura novamente."));
@@ -345,8 +355,11 @@ el("choose").onclick = () => el("file").click();
 el("file").onchange = async event => {
   const file = event.target.files[0];
   if (!file || !leaveInk()) return;
+  const hint = localHint;
+  localHint = null;
   event.target.value = "";
-  try { await openPdf(await file.arrayBuffer(),file.name); } catch { failed(); }
+  const initial = hint && hint.name.toLowerCase() === file.name.toLowerCase() ? hint.page : undefined;
+  try { await openPdf(await file.arrayBuffer(),file.name,undefined,initial); } catch { failed(); }
 };
 el("page").onkeydown = event => {
   if (event.key === "Enter") { event.preventDefault(); void show(el("page").valueAsNumber); }
@@ -387,19 +400,34 @@ window.addEventListener("keydown",event=>{
   if (event.key === "ArrowLeft") el("prev").click();
 });
 
+let localHint = null;
 async function openSource() {
-  const tabId = Number(new URLSearchParams(location.hash.slice(1)).get("tab"));
-  if (!tabId) return;
-  const tab = await browser.tabs.get(tabId);
-  const url = new URL(tab.url);
-  if (url.protocol !== "file:" || url.host || !/\.pdf$/i.test(url.pathname)) return;
-  const initial = Number(new URLSearchParams(url.hash.slice(1)).get("page"));
-  url.hash = url.search = "";
-  const response = await fetch(url.href);
-  if (!response.ok) return failed();
-  await openPdf(await response.arrayBuffer(),decodeURIComponent(url.pathname.split("/").pop()),url.href,initial);
+  const params = new URLSearchParams(location.hash.slice(1));
+  if (params.has("recent")) {
+    el("recent-pdfs").click();
+    return;
+  }
+  const tabId = Number(params.get("tab"));
+  if (!Number.isSafeInteger(tabId) || tabId < 1) return;
+  history.replaceState(null, "", location.pathname);
+  // A referência da aba não concede acesso ao arquivo. O seletor entrega os bytes.
+  const help = "Clique em Escolher PDF e selecione o arquivo no computador. Se já guardou uma cópia, use PDFs recentes.";
+  el("intro").querySelector("p").textContent = help;
+  status(help);
+  try {
+    const tab = await browser.tabs.get(tabId);
+    const url = new URL(tab.url);
+    if (url.protocol !== "file:" || url.host || !/\.pdf$/i.test(url.pathname) || book || pending) return;
+    const name = decodeURIComponent(url.pathname.split("/").pop());
+    const page = Number(new URLSearchParams(url.hash.slice(1)).get("page"));
+    if (Number.isSafeInteger(page) && page > 0) localHint = {name,page};
+    el("name").textContent = name;
+  } catch {
+    // Uma aba fechada ou protegida não impede a seleção manual.
+    status(help);
+  }
 }
-openSource().catch(failed);
+void openSource();
 
 // Uma sequência de eventos do touchpad deve virar no máximo uma página.
 let lastWheel = 0;

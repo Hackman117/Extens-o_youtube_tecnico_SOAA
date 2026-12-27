@@ -44,6 +44,8 @@ Abra o painel na página da aula para consultar o contexto do SOAA sem trocar de
 
 ### Leitura de PDF no Edge e Chrome
 
+Se o navegador bloquear um endereço local, use **Escolher PDF** ou **PDFs recentes**. Veja [acesso local e falhas de comunicação](PDF-READER.md#pdf-local-no-edge-e-chrome).
+
 Ao retomar um PDF em outro perfil, a página recuperada do SOAA também fica salva no navegador para a próxima abertura pelo seletor. A consulta requer a ponte atualizada no SOAA Desktop.
 
 **PDFs recentes** reúne as últimas leituras locais e as registradas no SOAA Desktop atualizado. Use **Guardar cópia do PDF atual** para retomar sem selecionar o arquivo de novo neste perfil. Para registrar a leitura no SOAA, mude de página ou clique em **Marcar leitura**. O PDF não é enviado ao aplicativo.

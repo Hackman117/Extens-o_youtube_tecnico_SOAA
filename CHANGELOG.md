@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## PDF local · acesso e gravação
+
+- O leitor usa o seletor de arquivos ou as cópias do navegador. O popup encaminha endereços locais ao histórico. A gravação local e o envio ao SOAA têm mensagens distintas.
+
 ## Retomada do PDF em outro perfil
 
 - A consulta do histórico usa POST autenticado para evitar a recusa por origem ausente no Chromium. A página retomada do SOAA é preservada ao reabrir pelo seletor.

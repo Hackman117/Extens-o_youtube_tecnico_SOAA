@@ -25,6 +25,12 @@ Este documento reúne os requisitos do leitor de PDF para estudo, resolução de
 
 A [referência de imagens do OneNote](https://support.microsoft.com/pt-br/onenote/onenote-help-and-learning/insert-a-picture-on-a-page) orientou a separação entre posicionar a imagem e escrever sobre ela. O leitor usa PDF.js, Canvas e IndexedDB e não exige conta da Microsoft.
 
+## PDF local no Edge e Chrome
+
+Se aparecer **Not allowed to load local resource**, abra o leitor, clique em **Escolher PDF** e selecione o arquivo. Para uma cópia já guardada, use **PDFs recentes → Retomar**. O leitor não busca endereços file://. A aba original pode fornecer um nome e uma página explícita apenas para a primeira seleção com nome correspondente. Um nome curto do Windows pode diferir do nome exibido pelo seletor. Nesse caso, o leitor usa o progresso salvo pelo conteúdo ou aceita a página digitada.
+
+Se o serviço em segundo plano não responder (**No SW**), uma gravação local bem-sucedida continua válida. A extensão não confirma sincronização nem fila nessa situação. Para reenviar a posição, reabra a extensão e clique em **Marcar leitura**. A tinta permanece no perfil local. Não remova a extensão para solucionar esse erro, pois isso pode apagar os dados locais.
+
 ## Área central de leitura
 
 - [x] Cabeçalho de 32 px. O painel esquerdo reúne páginas, favoritas, notas e inserção. O direito reúne os instrumentos de escrita. Os dois podem ser recolhidos independentemente em telas largas.

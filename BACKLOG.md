@@ -1,5 +1,7 @@
 # Backlog da extensão SOAA
 
+- [x] Evitar a leitura direta de endereços locais de PDF e preservar posição e tinta quando o serviço da extensão não responde.
+
 ## Caderno PDF e integração com o SOAA
 
 - [x] Diferenciar extras em verde. Inserir, posicionar, redimensionar, remover e restaurar imagens sob a tinta. Adicionar pauta, grade e saída da página atual.
