@@ -38,3 +38,11 @@ Atualizado junto das duas variantes do pacote. Marque como concluído somente co
 ## Decisão open source
 
 TrackMyCourse foi avaliado como referência de produto. Não copiamos seu código: o painel e os fluxos de vínculo existentes do SOAA cobrem o primeiro marco, e importar código GPL externo adicionaria manutenção e acoplamento sem reduzir o escopo. A licença separada do pacote SOAA é GPL-3.0-only; isso é independente da licença declarada no app principal.
+
+## Conta Semente · implementação local
+
+- [x] Montar uma prévia na Biblioteca das duas variantes, seguindo a ordem de seleção e mantendo a primeira ocorrência de cada vídeo.
+- [x] Exportar um JSON com uma trilha, IDs das playlists de origem e progresso zerado, sem modificar as listas existentes. A operação é local e não publica playlists no YouTube.
+- [x] Executar os testes simulados de biblioteca e Conta Semente (52 aprovados). O recorte dos dois arquivos seed.js teve 100% de linhas, funções e ramificações com Node. A suíte de Conta Semente fica em firefox/tests/seed.test.cjs e exercita as duas variantes.
+- [ ] Validar em Firefox e Edge reais e importar o JSON no SOAA. Conferir ordem, IDs de origem e preservação do progresso de aulas já estudadas.
+- [ ] Integrar os arquivos locais da Biblioteca à publicação do código-fonte da extensão.
