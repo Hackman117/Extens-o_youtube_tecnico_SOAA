@@ -59,7 +59,7 @@
   "content_scripts": [
     {
       "matches": ["*://*.youtube.com/*"],
-      "js": ["compat.js", "content.js", "content-youtube.js", "content-youtube-panel.js"],
+      "js": ["compat.js", "content.js", "content-youtube.js", "content-youtube-panel.js", "lib/track-course.js", "track-watch.js"],
       "run_at": "document_idle",
       "all_frames": false
     },

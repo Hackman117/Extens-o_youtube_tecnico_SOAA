@@ -118,7 +118,9 @@
   }
 
   async function clearAll() {
-    await browser.storage.local.remove(["playlists", "watch", "history", "lastCapture"]);
+    const keys = Object.keys(await browser.storage.local.get(null));
+    const points = keys.filter(key => key.startsWith("tmc-point:"));
+    await browser.storage.local.remove(["playlists", "watch", "history", "lastCapture", ...points]);
   }
 
   async function getHistory() {

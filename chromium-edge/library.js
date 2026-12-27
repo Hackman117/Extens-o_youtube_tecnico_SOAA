@@ -348,6 +348,14 @@ function playlistCard(record) {
   remove.addEventListener("click", () => void removePlaylist(record.id, record.title));
 
   actions.append(player, exportOne, remove);
+  if (record.lastWatchedVideoId && record.videos.some(v => v.id === record.lastWatchedVideoId)) {
+    const resume = document.createElement("a");
+    resume.href = TrackCourse.watchUrl(record.lastWatchedVideoId, record.id);
+    resume.textContent = "Continuar no YouTube";
+    resume.target = "_blank";
+    resume.rel = "noopener noreferrer";
+    actions.append(resume);
+  }
   head.append(check, info, actions);
 
   const stats = document.createElement("div");

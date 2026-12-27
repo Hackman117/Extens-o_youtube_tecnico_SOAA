@@ -131,6 +131,15 @@ npm run test:panel
 
 As suítes automatizadas usam APIs de navegador simuladas. Elas verificam mensagens, fila, estados offline/demo, navegação SPA e remoção dos timers do painel. Elas não substituem testes em Firefox/Edge reais.
 
+## Continuar um curso do TrackMyCourse
+
+1. Exporte o backup JSON v1 no TrackMyCourse. Abra **Biblioteca → TrackMyCourse** na extensão e escolha o arquivo de até 16 MB.
+2. Confira os cursos e clique em **Confirmar importação**. Para a mesma playlist, a extensão conserva títulos locais e reúne aulas concluídas nas duas fontes. Uma aula ausente do backup permanece na biblioteca.
+3. Se o backup indicar a última aula, use **Continuar no YouTube**. O painel mostra, por exemplo, **Aula 1 de 2 · 05:00 / 10:00 · 50%**. O total depende do contador disponível no YouTube ou da biblioteca. Marque a conclusão separadamente. Uma aula de 1 minuto em um curso de duas aulas de 1 e 3 minutos representa 50% das aulas e 25% da duração.
+4. A posição fica no navegador por vídeo e playlist, inclusive para vídeos avulsos, em intervalos de 10 segundos, ao pausar ou buscar. Clique em **Retomar** para voltar. Limpar os dados da extensão remove esses pontos.
+
+O backup v1 não traz o segundo exato nem os títulos das aulas. Os rótulos provisórios seguem a ordem dos IDs no arquivo. **Exportar para TrackMyCourse** gera outro JSON v1. A troca entre extensões é manual. Veja [testes de navegador e atribuição](THIRD_PARTY.md).
+
 ## Licença
 
-Este repositório separado usa **GPL-3.0-only** (ver [`LICENSE`](LICENSE)). O repositório principal do SOAA continua MIT. Nenhum código do TrackMyCourse foi copiado para este projeto; a referência de produto foi usada apenas para comparar fluxo e escopo.
+Este repositório separado usa **GPL-3.0-only** (ver [`LICENSE`](LICENSE)). O repositório principal do SOAA continua MIT. A adaptação do TrackMyCourse está documentada em [Componentes de terceiros](THIRD_PARTY.md).

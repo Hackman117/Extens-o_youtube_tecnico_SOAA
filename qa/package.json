@@ -1,0 +1,1 @@
+{"name":"soaa-browser-check","private":true,"scripts":{"test":"node --test --test-concurrency=1 *.test.cjs"},"devDependencies":{"playwright-core":"1.66.1","selenium-webdriver":"4.55.0"}}

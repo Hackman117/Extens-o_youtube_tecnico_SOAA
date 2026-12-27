@@ -17,7 +17,7 @@ function createOptions({ state = {}, messages = {}, confirm = true, clipboardErr
   const browser = {
     storage: {
       local: {
-        async get(keys) { return typeof keys === "string" ? { [keys]: storage[keys] } : Object.fromEntries(keys.map((key) => [key, storage[key]])); },
+        async get(keys) { return keys === null ? structuredClone(storage) : typeof keys === "string" ? { [keys]: storage[keys] } : Object.fromEntries(keys.map((key) => [key, storage[key]])); },
         async set(patch) { Object.assign(storage, patch); },
         async remove(keys) { for (const key of keys) delete storage[key]; }
       },
@@ -168,7 +168,7 @@ describe("opções da extensão Firefox", () => {
 
     cancelled.window.close();
     dom = undefined;
-    const accepted = createOptions({ state: { playlists: [{ id: "x" }], watch: { x: {} }, history: { count: 1 }, lastCapture: {} }, confirm: true });
+    const accepted = createOptions({ state: { playlists: [{ id: "x" }], watch: { x: {} }, history: { count: 1 }, lastCapture: {}, "tmc-point:demo": { seconds: 10 } }, confirm: true });
     await settle();
     el("clear-data").click();
     await settle();

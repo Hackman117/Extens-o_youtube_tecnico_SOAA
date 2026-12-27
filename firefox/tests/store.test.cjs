@@ -22,7 +22,7 @@ function loadStore() {
   timers = [];
   const browser = {
     storage: { local: {
-      async get(key) { return { [key]: state[key] }; },
+      async get(key) { return key === null ? state : { [key]: state[key] }; },
       async set(patch) { Object.assign(state, patch); },
       async remove(keys) { for (const key of keys) delete state[key]; }
     } },
@@ -109,6 +109,7 @@ describe("store da extensão Firefox", () => {
     state.history = { count: 1, ids: ["v1"] };
     state.lastCapture = "capture";
     state.settings = { soaaToken: "keep" };
+    state["tmc-point:test"] = { seconds: 42 };
     await api.clearAll();
     assert.equal(state.settings.soaaToken, "keep");
     assert.deepEqual(state, { settings: { soaaToken: "keep" } });

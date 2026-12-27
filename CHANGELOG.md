@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## TrackMyCourse · primeira integração
+
+- Firefox e Chromium importam e exportam backups v1. O painel distingue posição, tempo do vídeo e aulas concluídas. A biblioteca abre a última aula indicada no backup. Limpar dados remove os pontos locais.
+
 ## Conta Semente · integração com o SOAA
 
 Compatível com o [importador do SOAA a partir de 2875443](https://github.com/Hackman117/SOAA-Sistema_Operacional_de_Autodidatismo_Avan-ado./commit/2875443f22a7952dca03ca6256319c406ff6cafd).

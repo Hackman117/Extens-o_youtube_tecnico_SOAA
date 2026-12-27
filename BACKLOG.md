@@ -75,7 +75,7 @@ Atualizado junto das duas variantes do pacote. Marque como concluído somente co
 
 ## Decisão open source
 
-TrackMyCourse foi avaliado como referência de produto. Não copiamos seu código: o painel e os fluxos de vínculo existentes do SOAA cobrem o primeiro marco, e importar código GPL externo adicionaria manutenção e acoplamento sem reduzir o escopo. A licença separada do pacote SOAA é GPL-3.0-only; isso é independente da licença declarada no app principal.
+TrackMyCourse · primeira integração entregue com backup v1, conclusão por playlist e retomada local. Pendente validar a ida e volta com uma instalação real do TrackMyCourse e conferir o contador em playlists privadas e embaralhadas.
 
 ## Conta Semente · integração com o SOAA
 

@@ -107,6 +107,18 @@
         <button class="ghost" id="seed-cancel">Cancelar</button>
       </div>
     </section>
+    <section class="toolbar" aria-labelledby="tmc-heading">
+      <h2 id="tmc-heading">TrackMyCourse · progresso dos cursos</h2>
+      <p class="muted small">Escolha o backup JSON v1 do TrackMyCourse. A prévia reúne as conclusões sem apagar as marcações existentes. O backup não inclui títulos de aulas nem o segundo da pausa.</p>
+      <input type="file" accept=".json,application/json" id="tmc-file" aria-label="Backup do TrackMyCourse">
+      <ol id="tmc-preview" style="max-height:12rem;overflow:auto"></ol>
+      <div class="row">
+        <button id="tmc-confirm" class="primary" disabled>Confirmar importação</button>
+        <button id="tmc-cancel" class="ghost">Cancelar</button>
+        <button id="tmc-export" class="ghost">Exportar para TrackMyCourse</button>
+      </div>
+      <p id="tmc-status" role="status"></p>
+    </section>
     <section id="playlists"></section>
     <div id="empty" class="empty" hidden>
       Nenhuma playlist salva ainda. Importe por URL, use o popup numa playlist aberta ou conecte sua conta Google.
@@ -115,7 +127,9 @@
     <script src="compat.js"></script>
     <script src="lib/store.js"></script>
     <script src="course-catalog.js"></script>
+    <script src="lib/track-course.js"></script>
     <script src="library.js"></script>
     <script src="seed.js"></script>
+    <script src="track-library.js"></script>
   </body>
 </html>
