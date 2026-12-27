@@ -53,7 +53,8 @@
       if (!row.id) return "Página " + row.page;
       const n = (counters.get(row.afterPage) || 0) + 1;
       counters.set(row.afterPage,n);
-      return row.afterPage + " · Extra " + n;
+      const label = row.title && row.title !== "Resolução" && row.title !== "Folha de resposta" ? row.title : "Extra " + n;
+      return row.afterPage + " · " + label;
     });
     const origin = el("origin-page");
     origin.classList.toggle("extra",!!sequence[page-1].id);
@@ -134,8 +135,15 @@
   window.addEventListener("beforeunload", event => {
     if (dirty() || busy && page) { event.preventDefault(); event.returnValue = true; }
   });
+  function refresh(book) {
+    if (!page || !book) return;
+    sequence = book.sequence;
+    total = sequence.length;
+    render();
+  }
   globalThis.pdfNotebook = {
     leave: () => !busy && pdfMedia.canLeave() && (!dirty() || confirm("Descartar nota não salva?")),
+    refresh,
     async open(book, number, navigate) {
       const token = ++revision;
       lock(true);

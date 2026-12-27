@@ -25,9 +25,11 @@ Este documento reúne os requisitos do leitor de PDF para estudo, resolução de
 
 A [referência de imagens do OneNote](https://support.microsoft.com/pt-br/onenote/onenote-help-and-learning/insert-a-picture-on-a-page) orientou a separação entre posicionar a imagem e escrever sobre ela. O leitor usa PDF.js, Canvas e IndexedDB e não exige conta da Microsoft.
 
-## PDF local no Edge e Chrome
+## PDF local no Edge, Chrome e Firefox
 
 Se aparecer **Not allowed to load local resource**, abra o leitor, clique em **Escolher PDF** e selecione o arquivo. Para uma cópia já guardada, use **PDFs recentes → Retomar**. O leitor não busca endereços file://. A aba original pode fornecer um nome e uma página explícita apenas para a primeira seleção com nome correspondente. Um nome curto do Windows pode diferir do nome exibido pelo seletor. Nesse caso, o leitor usa o progresso salvo pelo conteúdo ou aceita a página digitada.
+
+No Firefox, o popup também oferece **Abrir PDF local no leitor SOAA**; um PDF local aberto no visualizador nativo pode ser acompanhado pelo leitor via `#tab=<id>`, sem pedir permissão `file://` nem injetar script na janela protegida. Em instalações novas, o ícone da extensão fica na barra principal (`action.default_area: "navbar"`); como o Firefox memoriza a posição por ID de extensão, perfis antigos podem precisar fixá-lo manualmente no menu de Extensões. A sonda no Firefox 162 headless validou o leitor e a renderização de um PDF sintético; a validação visual não-headless e com o SOAA Desktop pareado permanece pendente.
 
 Se o serviço em segundo plano não responder (**No SW**), uma gravação local bem-sucedida continua válida. A extensão não confirma sincronização nem fila nessa situação. Para reenviar a posição, reabra a extensão e clique em **Marcar leitura**. A tinta permanece no perfil local. Não remova a extensão para solucionar esse erro, pois isso pode apagar os dados locais.
 
@@ -45,11 +47,11 @@ Se o serviço em segundo plano não responder (**No SW**), uma gravação local 
 - [x] Inserir a folha imediatamente após o item selecionado. Permitir várias folhas por questão.
 - [x] Restaurar a ordem, a tinta e as notas da folha ao reabrir o mesmo arquivo.
 - [x] Distinguir a posição no caderno da página original na interface e na sincronização com o SOAA.
-- [ ] Permitir mover e excluir folhas com recuperação.
+- [x] Permitir mover e excluir folhas com recuperação. **Mover ↑** e **Mover ↓** mudam a folha de posição no caderno, inclusive entre páginas físicas; **Excluir folha** pede confirmação e **Desfazer exclusão** restaura a folha na posição original com o mesmo identificador, preservando a tinta, a nota e as imagens locais. Em modo demo, as alterações ficam só na sessão.
 
 ## Objetivo e limites
 
-- Abrir PDFs locais no leitor baseado no PDF.js já incluído na extensão Chromium/Edge.
+- Abrir PDFs locais no leitor baseado no PDF.js já incluído nas extensões Chromium/Edge e Firefox.
 - Manter o arquivo original intacto. Texto, tinta, marcadores e folhas adicionadas são anotações locais vinculadas ao PDF e à página.
 - Persistir o contexto no armazenamento local da extensão e sincronizar anotações com o SOAA somente pela ponte local existente.
 - Não capturar nem editar diretamente o visualizador PDF interno do Edge: o navegador o isola de outras extensões.
@@ -100,18 +102,22 @@ Os testes em `qa/ink.test.cjs` usam perfis temporários e eventos simulados. Ele
 - [ ] Permitir destacar texto selecionável do PDF e registrar o trecho junto da página; para PDFs escaneados, informar que o texto não está disponível.
 - [ ] Permitir escolher o título da folha e inserir antes da primeira página. A inserção após a página atual já funciona.
 - [ ] Mostrar a numeração física do PDF separada da posição da folha inserida. Reabrir o documento deve restaurar a mesma ordem.
-- [ ] Oferecer mover/remover folhas adicionadas com confirmação e recuperação local. Nunca regravar o PDF original.
+- [x] Oferecer mover/remover folhas adicionadas com confirmação e recuperação local. Nunca regravar o PDF original. A tinta, a nota e as imagens continuam guardadas pelo identificador da folha e voltam ao usar **Desfazer exclusão**; a recuperação vale para a sessão atual. Testes em `pdf-pages.test.cjs` e `pdf-sheet-actions.test.cjs` nas duas variantes.
 - [ ] Definir exportação para uma cópia anotada do PDF, sem substituir o original, e cobrir erros, arquivos grandes e ausência de permissão.
 
 ### P2 — modo prova flutuante
 
-- [ ] Criar botão **Modo prova** que abre um painel flutuante movível, sem cobrir permanentemente os controles principais.
-- [ ] Incluir campos de identificação: nome da prova, instituição/vestibular, matéria e data opcional.
-- [ ] Incluir duração configurável, cronômetro com iniciar/pausar/retomar/finalizar e indicação visível de tempo restante.
-- [ ] Persistir o estado do painel e da prova localmente para sobreviver à troca de página e reabertura do leitor; não contar tempo depois de uma prova finalizada.
-- [ ] Incluir notas rápidas vinculadas ao documento, à página atual e à sessão de prova; salvar no SOAA pela ponte local.
-- [ ] Permitir arrastar o painel por uma alça identificada, manter posição dentro da janela e oferecer ação para restaurar posição padrão.
-- [ ] Testar duração zero/inválida, pausa, retomada, expiração, reabertura, modo demo e falha de conexão.
+- [x] Criar botão **Modo prova** que abre um painel flutuante movível, sem cobrir permanentemente os controles principais.
+- [x] Incluir campos de identificação: nome da prova, instituição/vestibular, matéria e data opcional.
+- [x] Incluir duração configurável, cronômetro com iniciar/pausar/retomar/finalizar e indicação visível de tempo restante.
+- [x] Persistir o estado do painel e da prova localmente para sobreviver à troca de página e reabertura do leitor; não contar tempo depois de uma prova finalizada.
+- [x] Incluir notas rápidas vinculadas ao documento, à página atual e à sessão de prova; salvar no SOAA pela ponte local.
+- [x] Persistir no SOAA Desktop os metadados da sessão de prova em `pdf_annotations` (schema 25), validando tipo, limites, caracteres de controle e PDF sincronizado na ponte local.
+- [x] Permitir arrastar o painel por uma alça identificada, manter posição dentro da janela e oferecer ação para restaurar posição padrão.
+- [x] Testar duração zero/inválida, pausa, retomada, expiração, reabertura, modo demo e falha de conexão.
+- [x] Testar o fluxo integrado da extensão em Edge e Chrome headless contra a ponte real do SOAA com SQLite temporário, confirmando a nota persistida e a fila local vazia (`qa/pdf-exam-bridge.cjs` e `pdf_exam_bridge_browser_roundtrip`).
+
+O Modo prova foi exercitado por testes automatizados em jsdom com a ponte local simulada (`chromium-edge/tests/pdf-exam.test.cjs`, `pdf-exam-ui.test.cjs` e `pdf-exam-reader.test.cjs`) e por E2E Playwright headless carregando a extensão real em Edge 159 e Chrome 159 (`qa/pdf-exam.test.cjs`). O estado do painel e da prova fica no armazenamento local por `documentKey`; no modo demo, a prova permanece só na sessão e as notas não são enviadas. As notas usam `soaa:study:pdf-note`, roteado para `/api/extension/pdf/annotation`, porque o PDF local usa `file:///SOAA/...`. O backend do SOAA Desktop persiste `kind`, `examSessionId`, `examName` e `examSubject` (schema 25), com testes Rust/SQLite temporário e, em 27/12/2026, execução da ponte HTTP real (`127.0.0.1:3333`) com o binário debug e `SOAA_DEV_DATA_DIR` temporário: 15/15 verificações de autorização, origem, CORS, contrato, erros e persistência passaram. O E2E integrado `qa/pdf-exam-bridge.cjs` rodou no Edge 159 e no Chrome 159 headless contra a ponte real em porta livre com SQLite temporário: a nota salva pela interface do Modo prova chegou ao backend em ambos os canais, com `studyRetryQueue` vazio e duas linhas `exam-quick-note` persistidas. A confirmação manual/visual em Edge/Chrome não-headless e o pareamento pela tela de opções como SOAA Desktop instalado continuam pendentes.
 
 ### P3 — integrações externas opcionais
 
@@ -130,3 +136,9 @@ Os testes em `qa/ink.test.cjs` usam perfis temporários e eventos simulados. Ele
 ## Referência técnica
 
 O leitor Chromium/Edge usa PDF.js (arquivos `chromium-edge/vendor/pdfjs/`, licença Apache-2.0 mantida junto do código). A tinta é guardada como pontos normalizados por arquivo/página e serializada no contrato `soaa-pdf-ink`; a extensão não envia os bytes do PDF ao SOAA.
+
+O endpoint autenticado `POST /api/extension/pdf/annotation` valida o payload na fronteira e persiste em `pdf_annotations`: `content` (até 10.000 bytes), `page_number`, `source_url`/`pdfId` (PDF resolvido por ID ou URL), `kind` (`note` ou `exam-quick-note`), `exam_session_id` (até 128 caracteres), `exam_name` e `exam_subject` (até 200 caracteres). Metadados de prova só são aceitos em `exam-quick-note`; `documentKey` fica apenas no cliente. `DATABASE_SCHEMA_VERSION` passou de 24 para 25 por migração aditiva. No backend Rust, `cargo-llvm-cov` mediu 100% de linhas, regiões e funções do recorte novo; branches ficam não medidos no alvo MSVC com toolchain estável.
+
+### Revisão open source desta alteração
+
+Foi revisado o projeto [Paperthread](https://github.com/jaeyoon-kim-dev/pdf-viewer), que mantém preferências de ferramentas de anotação no armazenamento do navegador. O SOAA adotou apenas o comportamento de lembrar a ferramenta/cor localmente. Nenhum código ou dependência foi copiado: a arquitetura de Paperthread (Next.js/SQLite e leitor de biblioteca) não se encaixa na extensão Chromium, e a atividade pública observada (18 commits, sem estrelas) não justificou incorporar um módulo externo.

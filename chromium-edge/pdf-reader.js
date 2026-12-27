@@ -14,6 +14,7 @@ let inkEnabled = false;
 let inkDirty = false;
 const undo = [], redo = [];
 const demoToolPreferences = new Map();
+const removedSheets = new Map();
 function inkControls() {
   const locked = pending || !book || !!activeStroke;
   el("ink-width").disabled = locked;
@@ -57,6 +58,15 @@ function controls(locked) {
   el("ink-mode").disabled = el("ink-color").disabled = locked || !book;
   el("ink-clear").disabled = locked || !book || inkStrokes.length === 0;
   el("ink-save").disabled = locked || !book || !inkDirty;
+  const canSheets = !locked && !!book?.pagesReady && !!book.sequence?.[current-1];
+  const extra = canSheets && !!book.sequence[current-1].id;
+  const answer = !!book?.pagesReady && !!book.sequence?.[current-1]?.id;
+  el("move-page-up").disabled = !extra || current <= 1;
+  el("move-page-down").disabled = !extra || current >= book.sequence.length;
+  el("delete-page").disabled = !extra;
+  el("sheet-title-box").hidden = !answer;
+  el("sheet-title").disabled = locked || !answer;
+  el("restore-page").disabled = !canSheets || !removedSheets.has(book.key);
 }
 
 function currentInkKey(page = current) {
@@ -259,7 +269,9 @@ async function show(page, record=true, confirmed=false) {
     el("ink-overlay").height = canvas.height;
     el("ink-overlay").classList.toggle("active", inkEnabled);
     current = page;
-    el("origin-page").textContent = source.id ? "Resolução · PDF " + source.afterPage : "PDF " + source.page + " de " + item.doc.numPages;
+    globalThis.pdfExamUi?.sync(item, page);
+    el("sheet-title").value = source.id ? source.title : "";
+    el("origin-page").textContent = source.id ? source.title + " · PDF " + source.afterPage : "PDF " + source.page + " de " + item.doc.numPages;
     el("page").value = page;
     el("progress").value = page;
     window.scrollTo(0,0);
@@ -340,6 +352,107 @@ el("add-page").onclick = async () => {
     status("Não foi possível inserir a folha. Verifique o armazenamento local.");
   } finally { controls(false); }
 }
+
+async function saveSheetTitle() {
+  if (!book?.pagesReady || pending) return;
+  const item = book;
+  const row = item.sequence[current-1];
+  const renamed = SoaaPdfPages.renamePdfInsertion(item.sequence.filter(entry => entry.id), item.doc.numPages, row?.id, el("sheet-title").value);
+  if (!renamed) return status("Não foi possível salvar o título da folha.");
+  const title = renamed.find(entry => entry.id === row.id).title;
+  controls(true);
+  try {
+    const data = await browser.storage.local.get("extensionDemoEnabled");
+    if (!!data.extensionDemoEnabled !== item.demo) return status("O modo de estudo mudou. Reabra o documento.");
+    if (!item.demo) await browser.storage.local.set({[item.insertKey]: renamed});
+    const sequence = SoaaPdfPages.buildPdfPageSequence(item.doc.numPages, renamed);
+    item.sequence = sequence;
+    el("sheet-title").value = title;
+    el("origin-page").textContent = title + " · PDF " + row.afterPage;
+    globalThis.pdfNotebook?.refresh?.(item);
+    status(item.demo ? "Título da folha atualizado só nesta sessão." : "Título da folha atualizado.");
+  } catch {
+    status("Não foi possível salvar o título da folha. Verifique o armazenamento local.");
+  } finally { controls(false); }
+}
+el("sheet-title").onchange = () => { void saveSheetTitle(); };
+el("sheet-title").onkeydown = event => {
+  if (event.key === "Enter") { event.preventDefault(); void saveSheetTitle(); }
+};
+
+async function moveSheet(direction) {
+  if (!book?.pagesReady || pending || !leaveInk()) return;
+  const row = book.sequence[current-1];
+  const moved = SoaaPdfPages.movePdfInsertion(book.sequence.filter(entry => entry.id), book.doc.numPages, row.id, direction);
+  if (!moved) return status(direction < 0 ? "A folha já está no início do caderno." : "A folha já está no fim do caderno.");
+  const item = book;
+  controls(true);
+  try {
+    const data = await browser.storage.local.get("extensionDemoEnabled");
+    if (!!data.extensionDemoEnabled !== item.demo) return status("O modo de estudo mudou. Reabra o documento.");
+    if (!item.demo) await browser.storage.local.set({[item.insertKey]: moved});
+    const sequence = SoaaPdfPages.buildPdfPageSequence(item.doc.numPages, moved);
+    const next = sequence.findIndex(entry => entry.id === row.id) + 1;
+    item.sequence = sequence;
+    el("page").max = el("progress").max = el("total").textContent = sequence.length;
+    controls(false);
+    await show(next, false, true);
+    status("Folha movida para a posição " + next + ".");
+  } catch {
+    status("Não foi possível mover a folha. Verifique o armazenamento local.");
+  } finally { controls(false); }
+}
+el("move-page-up").onclick = () => moveSheet(-1);
+el("move-page-down").onclick = () => moveSheet(1);
+
+el("delete-page").onclick = async () => {
+  if (!book?.pagesReady || pending || !leaveInk()) return;
+  const row = book.sequence[current-1];
+  if (!confirm("Excluir a folha “" + row.title + "”? A tinta, a nota e as imagens continuam guardadas para desfazer.")) return;
+  const result = SoaaPdfPages.removePdfInsertion(book.sequence.filter(entry => entry.id), book.doc.numPages, row.id);
+  if (!result) return status("Não foi possível excluir a folha.");
+  const item = book;
+  controls(true);
+  try {
+    const data = await browser.storage.local.get("extensionDemoEnabled");
+    if (!!data.extensionDemoEnabled !== item.demo) return status("O modo de estudo mudou. Reabra o documento.");
+    if (!item.demo) await browser.storage.local.set({[item.insertKey]: result.items});
+    const sequence = SoaaPdfPages.buildPdfPageSequence(item.doc.numPages, result.items);
+    const target = Math.min(current, sequence.length);
+    item.sequence = sequence;
+    removedSheets.set(item.key, result.removed);
+    el("page").max = el("progress").max = el("total").textContent = sequence.length;
+    controls(false);
+    await show(target, false, true);
+    status("Folha excluída. Use Desfazer exclusão para restaurá-la.");
+  } catch {
+    status("Não foi possível excluir a folha. Verifique o armazenamento local.");
+  } finally { controls(false); }
+};
+
+el("restore-page").onclick = async () => {
+  if (!book?.pagesReady || pending || !leaveInk()) return;
+  const item = book;
+  const removed = removedSheets.get(item.key);
+  const restored = SoaaPdfPages.restorePdfInsertion(item.sequence.filter(entry => entry.id), item.doc.numPages, removed);
+  if (!restored) return status("Não foi possível restaurar a folha.");
+  controls(true);
+  try {
+    const data = await browser.storage.local.get("extensionDemoEnabled");
+    if (!!data.extensionDemoEnabled !== item.demo) return status("O modo de estudo mudou. Reabra o documento.");
+    if (!item.demo) await browser.storage.local.set({[item.insertKey]: restored});
+    const sequence = SoaaPdfPages.buildPdfPageSequence(item.doc.numPages, restored);
+    const next = removed.index + 1;
+    item.sequence = sequence;
+    removedSheets.delete(item.key);
+    el("page").max = el("progress").max = el("total").textContent = sequence.length;
+    controls(false);
+    await show(next, false, true);
+    status("Folha restaurada na posição " + next + ".");
+  } catch {
+    status("Não foi possível restaurar a folha. Verifique o armazenamento local.");
+  } finally { controls(false); }
+};
 
 function failed() {
   controls(false);

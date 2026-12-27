@@ -32,6 +32,13 @@ header{position:sticky;top:0;z-index:10}
 </div><span id="origin-page">Página original</span>
 <progress id="progress" value="0" max="1"></progress>
 <button id="add-page" disabled>＋ Adicionar página</button>
+<div id="sheet-actions">
+<div id="sheet-title-box" hidden><label for="sheet-title">Título da folha</label><input id="sheet-title" type="text" maxlength="150" placeholder="Resolução" disabled></div>
+<button id="move-page-up" disabled>Mover ↑</button>
+<button id="move-page-down" disabled>Mover ↓</button>
+<button id="delete-page" disabled>Excluir folha</button>
+<button id="restore-page" disabled>Desfazer exclusão</button>
+</div>
 <div class="switch"><button id="all-pages" aria-pressed="true">Páginas</button><button id="saved-only" aria-pressed="false">Favoritas</button></div>
 <div id="page-list" aria-label="Lista de páginas">Abra um PDF para navegar.</div>
 <section><label for="page-note" id="note-title">Nota da página</label>
@@ -94,5 +101,7 @@ header{position:sticky;top:0;z-index:10}
 <script src="pdf-media.js"></script>
 <script src="pdf-notebook.js"></script>
 <script src="pdf-ink.js"></script>
+<script src="pdf-exam.js"></script>
+<script src="pdf-exam-ui.js"></script>
 <script type="module" src="pdf-reader.js"></script>
 </body></html>

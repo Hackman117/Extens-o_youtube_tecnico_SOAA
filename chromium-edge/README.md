@@ -11,7 +11,7 @@ A extensão grava posição de rolagem de páginas web e checkpoints de PDFs em 
 3. Na primeira leitura, digite a página em que parou e pressione Enter. O visualizador nativo não comunica o número atual. A abertura do documento sozinha não grava a página 1.
 4. Use **Anterior**, **Próxima**, as setas esquerda e direita ou role além da borda da página. Para retomar, abra o mesmo arquivo novamente no leitor da extensão e no mesmo perfil.
 
-O leitor usa PDF.js 6.5.438, distribuído localmente sob [Apache 2.0](vendor/pdfjs/LICENSE). O PDF permanece no aparelho. O navegador guarda a posição pelo hash do arquivo. O SOAA recebe o nome, o identificador, a página e o total. O leitor usa uma referência baseada no conteúdo em vez de abrir diretamente o caminho local. A visualização é por página, sem os recursos de edição do visualizador nativo.
+O leitor usa PDF.js 6.5.438, distribuído localmente sob [Apache 2.0](vendor/pdfjs/LICENSE). O PDF permanece no aparelho. O navegador guarda a posição pelo hash do arquivo. O SOAA recebe o nome, o identificador, a página e o total. O leitor usa uma referência baseada no conteúdo em vez de abrir diretamente o caminho local. A visualização é por página, sem os recursos de edição do visualizador nativo. **Adicionar página** cria folhas extras; **Mover ↑/↓**, **Excluir folha** (com confirmação) e **Desfazer exclusão** alteram só o caderno local, preservando tinta, nota, imagens e o PDF original.
 
 ### Documentação
 

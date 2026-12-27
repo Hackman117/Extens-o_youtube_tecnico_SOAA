@@ -418,21 +418,16 @@ describe("popup.js da extensão Firefox — lacunas (otaia)", () => {
     assert.equal(scanMessages(app).length, 0, "nenhuma leitura de aba é pedida");
   });
 
-  it("pede a permissão do arquivo local e traduz recusas de injeção", async () => {
+  it("abre PDF local no leitor sem pedir injeção e traduz recusas de injeção", async () => {
     const local = createPopup({ tab: { id: 18, url: "file:///C:/docs/livro.pdf", title: "Livro" } });
     await settle();
     el("enable-current-site").click();
     await settle();
-    if (path.basename(root) === "chromium-edge") {
-      assert.equal(local.scripts.length, 0);
-      assert.equal(local.runtimeCalls.some(m => m.url?.endsWith("/pdf/register")), false);
-      assert.match(local.createdTabs.at(-1).url, /pdf-reader\.html/);
-      assert.equal(el("reading-tools").hidden, true);
-    } else {
-      assert.deepEqual(local.permissionRequests.map((pedido) => pedido.origins.join("+")), ["file:///*"]);
-      assert.deepEqual(Array.from(local.scripts.at(-1).files), ["content-docs.js", "content-pdf.js"]);
-      assert.equal(el("enable-current-site").textContent, "Acompanhamento ativado neste site");
-    }
+    assert.equal(local.scripts.length, 0);
+    assert.equal(local.runtimeCalls.some(m => m.url?.endsWith("/pdf/register")), false);
+    assert.match(local.createdTabs.at(-1).url, /pdf-reader\.html/);
+    assert.equal(el("reading-tools").hidden, true);
+    assert.deepEqual(local.permissionRequests, [], "PDF local abre no leitor sem pedir permissão file://");
     assert.equal(el("enable-current-site").disabled, false);
     local.window.close();
     dom = undefined;

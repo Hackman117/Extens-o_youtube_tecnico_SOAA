@@ -417,4 +417,351 @@ describe("painel contextual YouTube SOAA", () => {
     const blankRequest = blank.calls.find((message) => message.type === "soaa:study:panel-state");
     assert.equal(blankRequest.video.playlistTitle, "");
   });
+
+  it("carrega cursos e matérias do SOAA no painel e confirma o vínculo salvo para vídeo e playlist", async () => {
+    const catalog = {
+      subjects: [{ id: 4, name: "Cálculo" }, { id: 5, name: "Física" }],
+      courses: [{ id: 9, name: "Engenharia" }, { id: 10, name: "Computação" }]
+    };
+    const runtime = loadPanel({ responses: {
+      "soaa:study:panel-state": { ok: true, connected: true, subject: catalog.subjects[0], course: catalog.courses[0], ...catalog },
+      "soaa:study:associate": { ok: true }
+    } });
+    shadow(runtime).querySelector("[data-soaa-launcher]").click();
+    await flush();
+    const panel = shadow(runtime);
+    const courseSelect = panel.querySelector("[data-soaa-course-select]");
+    const subjectSelect = panel.querySelector("[data-soaa-subject-select]");
+    assert.equal(panel.querySelector('label[for="soaa-panel-course"]').textContent.trim(), "Curso");
+    assert.equal(panel.querySelector('label[for="soaa-panel-subject"]').textContent.trim(), "Matéria");
+    assert.deepEqual(Array.from(courseSelect.options, (option) => option.textContent), ["Selecione", "Engenharia", "Computação"]);
+    assert.deepEqual(Array.from(subjectSelect.options, (option) => option.textContent), ["Selecione", "Cálculo", "Física"]);
+    assert.equal(courseSelect.value, "9");
+    assert.equal(subjectSelect.value, "4");
+
+    courseSelect.value = "10";
+    subjectSelect.value = "5";
+    subjectSelect.dispatchEvent(new runtime.window.Event("change"));
+    await flush();
+    const saved = runtime.calls.find((message) => message.type === "soaa:study:associate");
+    assert.deepEqual({ ...saved.payload }, { videoId: "calculo-1", playlistId: null, subjectId: 5, courseId: 10, stepId: null });
+    assert.equal(panel.querySelector("[data-soaa-course]").textContent, "Computação");
+    assert.equal(panel.querySelector("[data-soaa-subject]").textContent, "Física");
+    assert.match(panel.querySelector("[data-soaa-status]").textContent, /Vínculo salvo no SOAA/);
+
+    const [timer] = runtime.intervals.values();
+    timer.callback();
+    await flush();
+    assert.equal(panel.querySelector("[data-soaa-subject-select]").options.length, 3);
+
+    runtime.window.close();
+    const playlist = loadPanel({
+      href: "https://www.youtube.com/watch?list=playlist-1",
+      responses: {
+        "soaa:study:panel-state": { ok: true, connected: true, ...catalog },
+        "soaa:study:associate": { ok: true }
+      }
+    });
+    shadow(playlist).querySelector("[data-soaa-launcher]").click();
+    await flush();
+    const playlistPanel = shadow(playlist);
+    playlistPanel.querySelector("[data-soaa-subject-select]").value = "5";
+    playlistPanel.querySelector("[data-soaa-course-select]").value = "";
+    playlistPanel.querySelector("[data-soaa-subject-select]").dispatchEvent(new playlist.window.Event("change"));
+    await flush();
+    const playlistSaved = playlist.calls.find((message) => message.type === "soaa:study:associate");
+    assert.deepEqual({ ...playlistSaved.payload }, { videoId: null, playlistId: "playlist-1", subjectId: 5, courseId: null, stepId: null });
+    assert.equal(playlistPanel.querySelector("[data-soaa-course]").textContent, "Curso não associado");
+    assert.equal(playlistPanel.querySelector("[data-soaa-subject]").textContent, "Física");
+  });
+
+  it("mostra vínculo enfileirado, demo e erro sem perder o contexto salvo", async () => {
+    const catalog = {
+      subject: { id: 4, name: "Cálculo" },
+      course: { id: 9, name: "Engenharia" },
+      subjects: [{ id: 4, name: "Cálculo" }, { id: 5, name: "Física" }],
+      courses: [{ id: 9, name: "Engenharia" }, { id: 10, name: "Computação" }]
+    };
+    const queued = loadPanel({ responses: {
+      "soaa:study:panel-state": { ok: true, connected: true, ...catalog },
+      "soaa:study:associate": { ok: false, queued: true, error: "SOAA offline" }
+    } });
+    shadow(queued).querySelector("[data-soaa-launcher]").click();
+    await flush();
+    shadow(queued).querySelector("[data-soaa-subject-select]").value = "5";
+    shadow(queued).querySelector("[data-soaa-subject-select]").dispatchEvent(new queued.window.Event("change"));
+    await flush();
+    assert.match(shadow(queued).querySelector("[data-soaa-status]").textContent, /Vínculo salvo na fila offline/);
+    assert.equal(shadow(queued).querySelector("[data-soaa-subject]").textContent, "Física");
+    queued.window.close();
+
+    const refused = loadPanel({ responses: {
+      "soaa:study:panel-state": { ok: true, connected: true, ...catalog },
+      "soaa:study:associate": { ok: false, error: "Recusado pelo SOAA" }
+    } });
+    shadow(refused).querySelector("[data-soaa-launcher]").click();
+    await flush();
+    shadow(refused).querySelector("[data-soaa-subject-select]").value = "5";
+    shadow(refused).querySelector("[data-soaa-subject-select]").dispatchEvent(new refused.window.Event("change"));
+    await flush();
+    assert.match(shadow(refused).querySelector("[data-soaa-status]").textContent, /Recusado pelo SOAA/);
+    assert.equal(shadow(refused).querySelector("[data-soaa-subject-select]").value, "4");
+    assert.equal(shadow(refused).querySelector("[data-soaa-subject]").textContent, "Cálculo");
+
+    const demo = loadPanel({ responses: {
+      "soaa:study:panel-state": { ok: true, demo: true, connected: false, ...catalog },
+      "soaa:study:associate": { ok: true, demo: true }
+    } });
+    shadow(demo).querySelector("[data-soaa-launcher]").click();
+    await flush();
+    shadow(demo).querySelector("[data-soaa-subject-select]").value = "5";
+    shadow(demo).querySelector("[data-soaa-subject-select]").dispatchEvent(new demo.window.Event("change"));
+    await flush();
+    assert.match(shadow(demo).querySelector("[data-soaa-status]").textContent, /Modo demo/);
+    assert.equal(shadow(demo).querySelector("[data-soaa-subject]").textContent, "Física");
+  });
+
+  it("trata recusa sem mensagem e exceções ao associar mantendo o vínculo anterior", async () => {
+    const catalog = {
+      subject: { id: 4, name: "Cálculo" },
+      subjects: [{ id: 4, name: "Cálculo" }, { id: 5, name: "Física" }]
+    };
+    const refused = loadPanel({ responses: {
+      "soaa:study:panel-state": { ok: true, connected: true, ...catalog },
+      "soaa:study:associate": { ok: false }
+    } });
+    shadow(refused).querySelector("[data-soaa-launcher]").click();
+    await flush();
+    shadow(refused).querySelector("[data-soaa-subject-select]").value = "5";
+    shadow(refused).querySelector("[data-soaa-subject-select]").dispatchEvent(new refused.window.Event("change"));
+    await flush();
+    assert.match(shadow(refused).querySelector("[data-soaa-status]").textContent, /Não foi possível salvar o vínculo/);
+    refused.window.close();
+
+    const thrown = loadPanel({ responses: {
+      "soaa:study:panel-state": { ok: true, connected: true, ...catalog },
+      "soaa:study:associate": () => { throw new Error("timeout ao associar"); }
+    } });
+    shadow(thrown).querySelector("[data-soaa-launcher]").click();
+    await flush();
+    shadow(thrown).querySelector("[data-soaa-subject-select]").value = "5";
+    shadow(thrown).querySelector("[data-soaa-subject-select]").dispatchEvent(new thrown.window.Event("change"));
+    await flush();
+    assert.match(shadow(thrown).querySelector("[data-soaa-status]").textContent, /timeout ao associar/);
+    assert.equal(shadow(thrown).querySelector("[data-soaa-subject]").textContent, "Cálculo");
+    thrown.window.close();
+
+    const empty = loadPanel({ responses: {
+      "soaa:study:panel-state": { ok: true, connected: true, ...catalog },
+      "soaa:study:associate": () => { throw ""; }
+    } });
+    shadow(empty).querySelector("[data-soaa-launcher]").click();
+    await flush();
+    shadow(empty).querySelector("[data-soaa-subject-select]").value = "5";
+    shadow(empty).querySelector("[data-soaa-subject-select]").dispatchEvent(new empty.window.Event("change"));
+    await flush();
+    assert.match(shadow(empty).querySelector("[data-soaa-status]").textContent, /Falha ao salvar o vínculo/);
+  });
+
+  it("ignora entradas inválidas no catálogo e bloqueia associação sem matéria ou sem material", async () => {
+    const runtime = loadPanel({ responses: { "soaa:study:panel-state": {
+      ok: true, connected: true, subject: { id: 4, name: "Cálculo" },
+      subjects: [null, { id: 4, name: "Cálculo" }, { id: 5 }, { name: "Sem id" }, { id: 6, name: "" }],
+      courses: [{ id: 9 }, { id: 10, name: "Computação" }]
+    } } });
+    shadow(runtime).querySelector("[data-soaa-launcher]").click();
+    await flush();
+    const panel = shadow(runtime);
+    assert.deepEqual(Array.from(panel.querySelector("[data-soaa-subject-select]").options, (option) => option.textContent), ["Selecione", "Cálculo"]);
+    assert.deepEqual(Array.from(panel.querySelector("[data-soaa-course-select]").options, (option) => option.textContent), ["Selecione", "Computação"]);
+    panel.querySelector("[data-soaa-subject-select]").value = "";
+    panel.querySelector("[data-soaa-subject-select]").dispatchEvent(new runtime.window.Event("change"));
+    await flush();
+    assert.match(panel.querySelector("[data-soaa-status]").textContent, /Escolha uma matéria/);
+    assert.equal(runtime.calls.some((message) => message.type === "soaa:study:associate"), false);
+    runtime.window.close();
+
+    const noTarget = loadPanel({
+      href: "https://www.youtube.com/watch",
+      responses: { "soaa:study:panel-state": {
+        ok: true, connected: true, subject: { id: 4, name: "Cálculo" }, subjects: [{ id: 4, name: "Cálculo" }]
+      } }
+    });
+    shadow(noTarget).querySelector("[data-soaa-launcher]").click();
+    await flush();
+    shadow(noTarget).querySelector("[data-soaa-subject-select]").value = "4";
+    shadow(noTarget).querySelector("[data-soaa-subject-select]").dispatchEvent(new noTarget.window.Event("change"));
+    await flush();
+    assert.match(shadow(noTarget).querySelector("[data-soaa-status]").textContent, /Sem vídeo ou playlist para associar/);
+    assert.equal(noTarget.calls.some((message) => message.type === "soaa:study:associate"), false);
+  });
+
+  it("registra por que parei vinculado à aula, matéria e foco atual e limpa o campo", async () => {
+    const runtime = loadPanel({ responses: {
+      "soaa:study:panel-state": { ok: true, connected: true, subject: { id: 4, name: "Cálculo" }, course: { id: 9, name: "Engenharia" }, focus: { mode: "deep_work", status: "running", remainingSeconds: 901 } },
+      "soaa:study:note": { ok: true }
+    } });
+    shadow(runtime).querySelector("[data-soaa-launcher]").click();
+    await flush();
+    const panel = shadow(runtime);
+    const label = panel.querySelector('label[for="soaa-panel-stop-reason"]');
+    const input = panel.querySelector("[data-soaa-stop-reason]");
+    assert.match(label.textContent, /Por que parei/);
+    assert.equal(label.getAttribute("for"), input.id);
+    assert.equal(input.getAttribute("maxlength"), "240");
+    input.value = "  Dúvida na derivada  ";
+    panel.querySelector("[data-soaa-save-stop-reason]").click();
+    await flush();
+    const note = runtime.calls.find((message) => message.type === "soaa:study:note");
+    assert.equal(note.payload.stopReason, "Dúvida na derivada");
+    assert.equal(note.payload.note, "Dúvida na derivada");
+    assert.equal(note.payload.content, "Dúvida na derivada");
+    assert.equal(note.payload.url, "https://www.youtube.com/watch?v=calculo-1");
+    assert.equal(note.payload.title, "Cálculo I");
+    assert.equal(note.payload.videoId, "calculo-1");
+    assert.equal(note.payload.playlistId, "playlist-1");
+    assert.equal(note.payload.timestampSeconds, 42);
+    assert.equal(note.payload.subjectId, 4);
+    assert.equal(note.payload.roadmapId, 9);
+    assert.deepEqual({ ...note.payload.focus }, { mode: "deep_work", status: "running", remainingSeconds: 901 });
+    assert.equal(input.value, "");
+    assert.match(panel.querySelector("[data-soaa-status]").textContent, /Por que parei salvo no SOAA/);
+    runtime.window.close();
+  });
+
+  it("valida por que parei vazio e mostra erro visível mantendo o texto quando a ponte está indisponível", async () => {
+    const runtime = loadPanel({ responses: {
+      "soaa:study:panel-state": { ok: true, connected: true, focus: { mode: "pomodoro", status: "paused", remainingSeconds: 600 } },
+      "soaa:study:note": { ok: false, queued: true, error: "SOAA HTTP 503" }
+    } });
+    shadow(runtime).querySelector("[data-soaa-launcher]").click();
+    await flush();
+    const panel = shadow(runtime);
+    const input = panel.querySelector("[data-soaa-stop-reason]");
+    panel.querySelector("[data-soaa-save-stop-reason]").click();
+    await flush();
+    assert.match(panel.querySelector("[data-soaa-status]").textContent, /Digite por que parou/);
+    assert.equal(runtime.calls.some((message) => message.type === "soaa:study:note"), false);
+    input.value = "Pausa para almoço";
+    panel.querySelector("[data-soaa-save-stop-reason]").click();
+    await flush();
+    const note = runtime.calls.find((message) => message.type === "soaa:study:note");
+    assert.deepEqual({ ...note.payload.focus }, { mode: "pomodoro", status: "paused", remainingSeconds: 600 });
+    assert.equal(note.payload.subjectId, null);
+    assert.equal(note.payload.roadmapId, null);
+    assert.equal(input.value, "Pausa para almoço");
+    const status = panel.querySelector("[data-soaa-status]");
+    assert.match(status.textContent, /SOAA offline.*motivo salvo localmente.*SOAA HTTP 503/);
+    assert.match(status.className, /error/);
+    runtime.window.close();
+  });
+
+  it("salva por que parei em demo e sem foco, mantendo IDs opcionais nulos", async () => {
+    const demo = loadPanel({ href: "https://www.youtube.com/watch?v=calculo-1", responses: {
+      "soaa:study:panel-state": { ok: true, demo: true, connected: false },
+      "soaa:study:note": { ok: true, demo: true }
+    } });
+    shadow(demo).querySelector("[data-soaa-launcher]").click();
+    await flush();
+    const demoPanel = shadow(demo);
+    demoPanel.querySelector("[data-soaa-stop-reason]").value = "Fim do bloco demo";
+    demoPanel.querySelector("[data-soaa-save-stop-reason]").click();
+    await flush();
+    const demoNote = demo.calls.find((message) => message.type === "soaa:study:note");
+    assert.deepEqual({ ...demoNote.payload.focus }, { mode: null, status: null, remainingSeconds: null });
+    assert.equal(demoNote.payload.videoId, "calculo-1");
+    assert.equal(demoNote.payload.playlistId, null);
+    assert.equal(demoNote.payload.subjectId, null);
+    assert.equal(demoNote.payload.roadmapId, null);
+    assert.equal(demoPanel.querySelector("[data-soaa-stop-reason]").value, "");
+    assert.match(demoPanel.querySelector("[data-soaa-status]").textContent, /Modo demo/);
+    demo.window.close();
+
+    const noVideo = loadPanel({ href: "https://www.youtube.com/watch?list=playlist-1", responses: {
+      "soaa:study:panel-state": { ok: false, error: "SOAA offline" },
+      "soaa:study:note": { ok: true }
+    } });
+    shadow(noVideo).querySelector("[data-soaa-launcher]").click();
+    await flush();
+    const noVideoPanel = shadow(noVideo);
+    noVideoPanel.querySelector("[data-soaa-stop-reason]").value = "Sem player";
+    noVideoPanel.querySelector("[data-soaa-save-stop-reason]").click();
+    await flush();
+    const noVideoNote = noVideo.calls.find((message) => message.type === "soaa:study:note");
+    assert.equal(noVideoNote.payload.videoId, null);
+    assert.equal(noVideoNote.payload.playlistId, "playlist-1");
+    assert.deepEqual({ ...noVideoNote.payload.focus }, { mode: null, status: null, remainingSeconds: null });
+    assert.match(noVideoPanel.querySelector("[data-soaa-status]").textContent, /Por que parei salvo no SOAA/);
+    noVideo.window.close();
+  });
+
+  it("mostra fallback de falha ao salvar por que parei sem mensagem e mantém o texto", async () => {
+    const queued = loadPanel({ responses: {
+      "soaa:study:panel-state": { ok: true, connected: true },
+      "soaa:study:note": { ok: false, queued: true }
+    } });
+    shadow(queued).querySelector("[data-soaa-launcher]").click();
+    await flush();
+    const queuedPanel = shadow(queued);
+    queuedPanel.querySelector("[data-soaa-stop-reason]").value = "Sem detalhe";
+    queuedPanel.querySelector("[data-soaa-save-stop-reason]").click();
+    await flush();
+    assert.match(queuedPanel.querySelector("[data-soaa-status]").textContent, /SOAA offline.*ponte indisponível/);
+    assert.equal(queuedPanel.querySelector("[data-soaa-stop-reason]").value, "Sem detalhe");
+    queued.window.close();
+
+    const refused = loadPanel({ responses: {
+      "soaa:study:panel-state": { ok: true, connected: true },
+      "soaa:study:note": { ok: false }
+    } });
+    shadow(refused).querySelector("[data-soaa-launcher]").click();
+    await flush();
+    const refusedPanel = shadow(refused);
+    refusedPanel.querySelector("[data-soaa-stop-reason]").value = "Recusado";
+    refusedPanel.querySelector("[data-soaa-save-stop-reason]").click();
+    await flush();
+    assert.match(refusedPanel.querySelector("[data-soaa-status]").textContent, /Não foi possível salvar por que parei/);
+    assert.equal(refusedPanel.querySelector("[data-soaa-stop-reason]").value, "Recusado");
+    refused.window.close();
+
+    const empty = loadPanel({ responses: {
+      "soaa:study:panel-state": { ok: true, connected: true },
+      "soaa:study:note": () => undefined
+    } });
+    shadow(empty).querySelector("[data-soaa-launcher]").click();
+    await flush();
+    const emptyPanel = shadow(empty);
+    emptyPanel.querySelector("[data-soaa-stop-reason]").value = "Sem corpo";
+    emptyPanel.querySelector("[data-soaa-save-stop-reason]").click();
+    await flush();
+    assert.match(emptyPanel.querySelector("[data-soaa-status]").textContent, /Não foi possível salvar por que parei/);
+    empty.window.close();
+
+    const thrown = loadPanel({ responses: {
+      "soaa:study:panel-state": { ok: true, connected: true },
+      "soaa:study:note": () => { throw new Error("timeout no motivo"); }
+    } });
+    shadow(thrown).querySelector("[data-soaa-launcher]").click();
+    await flush();
+    const thrownPanel = shadow(thrown);
+    thrownPanel.querySelector("[data-soaa-stop-reason]").value = "Timeout";
+    thrownPanel.querySelector("[data-soaa-save-stop-reason]").click();
+    await flush();
+    assert.match(thrownPanel.querySelector("[data-soaa-status]").textContent, /SOAA offline.*timeout no motivo/);
+    assert.equal(thrownPanel.querySelector("[data-soaa-stop-reason]").value, "Timeout");
+    thrown.window.close();
+
+    const blankError = loadPanel({ responses: {
+      "soaa:study:panel-state": { ok: true, connected: true },
+      "soaa:study:note": () => { throw ""; }
+    } });
+    shadow(blankError).querySelector("[data-soaa-launcher]").click();
+    await flush();
+    const blankPanel = shadow(blankError);
+    blankPanel.querySelector("[data-soaa-stop-reason]").value = "Erro vazio";
+    blankPanel.querySelector("[data-soaa-save-stop-reason]").click();
+    await flush();
+    assert.match(blankPanel.querySelector("[data-soaa-status]").textContent, /SOAA offline.*Falha ao salvar por que parei/);
+    blankError.window.close();
+  });
 });

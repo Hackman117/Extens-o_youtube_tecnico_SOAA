@@ -17,6 +17,8 @@ function createPopup({
   permission = true,
   identityError = null,
   tabCreateError = null,
+  tabsQueryErrors = [],
+  storageGetErrors = [],
   tabsCreateUnavailable = false,
   scriptingUnavailable = false,
   scriptResults = [],
@@ -40,6 +42,10 @@ function createPopup({
       local: {
         async get(keys) {
           if (keys === storageReadErrorFor) throw new Error("falha de leitura local");
+          if (typeof keys === "string" && storageGetErrors.includes(keys)) {
+            storageGetErrors.splice(storageGetErrors.indexOf(keys), 1);
+            throw new Error("falha de leitura local");
+          }
           if (typeof keys === "string") return { [keys]: storage[keys] };
           if (Array.isArray(keys)) return Object.fromEntries(keys.map((key) => [key, storage[key]]));
           return { ...storage };
@@ -70,7 +76,10 @@ function createPopup({
       }
     },
     tabs: {
-      async query() { return tab ? [tab] : []; },
+      async query() {
+        if (tabsQueryErrors.length) throw tabsQueryErrors.shift();
+        return tab ? [tab] : [];
+      },
       async sendMessage(tabId, message) {
         tabCalls.push({ tabId, message });
         const value = tabMessages[message.type];
@@ -112,7 +121,7 @@ function createPopup({
     const fullPath = path.join(root, file);
     vm.runInContext(fs.readFileSync(fullPath, "utf8"), dom.getInternalVMContext(), { filename: fullPath });
   }
-  return { window, storage, runtimeCalls, tabCalls, createdTabs, scripts, intervals };
+  return { window, storage, runtimeCalls, tabCalls, createdTabs, scripts, intervals, storageGetErrors };
 }
 async function settle() { for (let index = 0; index < 8; index += 1) await new Promise((resolve) => setImmediate(resolve)); }
 function el(id) { return dom.window.document.getElementById(id); }
@@ -1194,5 +1203,185 @@ describe(`popup da extensão ${path.basename(root).includes("chromium") ? "Chrom
     await settle();
     assert.match(el("study-connection").textContent, /SOAA offline/);
     assert.equal(offline.tabCalls.some((call) => call.message.type === "soaa:study:metadata"), true);
+  });
+
+  it("abre o leitor de PDF local e trata aba file: PDF sem injetar script", async () => {
+    const app = createPopup({
+      tab: { id: 30, url: "file:///C:/docs/Livro.pdf#page=7", title: "Livro.pdf" },
+      tabMessages: { "soaa:pdf:metadata": null },
+      permission: false,
+      api: studyApi
+    });
+    await settle();
+    assert.match(el("page-kind").textContent, /^PDF local/);
+    assert.equal(el("enable-current-site").textContent, "Acompanhar PDF no leitor SOAA");
+    assert.equal(app.tabCalls.some((call) => call.message.type === "soaa:pdf:metadata"), false);
+    assert.equal(app.scripts.length, 0);
+    assert.ok(el("open-pdf-reader"), "o popup deve oferecer o leitor de PDF local");
+    el("rescan").click();
+    await settle();
+    assert.equal(el("page-kind").textContent, "PDF local · abra no leitor SOAA");
+    assert.match(el("status").textContent, /Use Escolher PDF ou PDFs recentes no leitor SOAA/);
+    el("open-pdf-reader").click();
+    await settle();
+    assert.equal(app.createdTabs.at(-1).url, "pdf-reader.html");
+    el("enable-current-site").click();
+    await settle();
+    assert.equal(app.createdTabs.at(-1).url, "pdf-reader.html#tab=30");
+    assert.equal(app.window.__closed, true);
+  });
+
+  it("abre PDF recente local no leitor e informa falha ao abrir material recente", async () => {
+    const app = createPopup({
+      tab: { id: 31, url: "https://docs.example/current", title: "Docs" },
+      tabMessages: { "soaa:pdf:metadata": null, "soaa:docs:metadata": { url: "https://docs.example/current", title: "Docs", scrollY: 0, maxScrollY: 0 } },
+      api: {
+        ...studyApi,
+        "recent-context": { ok: true, status: 200, data: { materials: [
+          { kind: "pdf", title: "Apostila local", position: "página 4", openUrl: "file:///C:/docs/Apostila.pdf#page=4" },
+          { kind: "documentation", title: "Docs", position: "seção 2", openUrl: "https://docs.example/section" }
+        ] } }
+      }
+    });
+    await settle();
+    const buttons = [...el("recent-context").querySelectorAll("button")];
+    assert.equal(buttons.length, 2);
+    buttons[0].click();
+    await settle();
+    assert.equal(app.createdTabs[0].url, "pdf-reader.html#recent");
+    buttons[1].click();
+    await settle();
+    assert.equal(app.createdTabs[1].url, "https://docs.example/section");
+
+    app.window.close();
+    const failed = createPopup({
+      tab: { id: 32, url: "https://docs.example/current", title: "Docs" },
+      tabMessages: { "soaa:pdf:metadata": null, "soaa:docs:metadata": { url: "https://docs.example/current", title: "Docs", scrollY: 0, maxScrollY: 0 } },
+      tabCreateError: new Error("aba bloqueada"),
+      api: {
+        ...studyApi,
+        "recent-context": { ok: true, status: 200, data: { materials: [
+          { kind: "documentation", title: "Docs", position: "seção 2", openUrl: "https://docs.example/section" }
+        ] } }
+      }
+    });
+    await settle();
+    el("recent-context").querySelector("button").click();
+    await settle();
+    assert.match(el("status").textContent, /Não foi possível abrir o material/);
+  });
+
+  it("preserva a nota e informa indisponibilidade quando o serviço falha ao retomar ou salvar", async () => {
+    const app = createPopup({
+      tab: { id: 33, url: "https://docs.example/guia", title: "Guia" },
+      tabMessages: { "soaa:pdf:metadata": null, "soaa:docs:metadata": { url: "https://docs.example/guia", title: "Guia", scrollY: 50, maxScrollY: 100 } },
+      api: { ...studyApi, "soaa:docs:get-bookmark": new Error("background caiu"), "soaa:study:bookmark": new Error("background caiu"), "soaa:study:note": new Error("background caiu") }
+    });
+    await settle();
+    el("resume-reading").click();
+    await settle();
+    assert.match(el("status").textContent, /Serviço indisponível/);
+    el("save-reading").click();
+    await settle();
+    assert.match(el("status").textContent, /Serviço indisponível/);
+    el("quick-note").value = "Manter esta anotação";
+    el("save-note").click();
+    await settle();
+    assert.match(el("status").textContent, /Serviço indisponível/);
+    assert.equal(el("quick-note").value, "Manter esta anotação");
+  });
+
+  it("recorre à abertura direta de páginas internas e informa falha do leitor", async () => {
+    const fallback = createPopup({
+      tabMessages: { "soaa:pdf:metadata": null, "soaa:study:metadata": videoMetadata, "soaa:scan": { ok: true, payload: videoPayload } },
+      api: { ...studyApi, "soaa:open-page": new Error("sem background") }
+    });
+    await settle();
+    el("open-library").click();
+    await settle();
+    assert.equal(fallback.createdTabs.at(-1).url, "library.html");
+    assert.equal(fallback.window.__closed, true);
+
+    const failing = createPopup({
+      tabMessages: { "soaa:pdf:metadata": null, "soaa:study:metadata": videoMetadata, "soaa:scan": { ok: true, payload: videoPayload } },
+      api: { ...studyApi, "soaa:open-page": new Error("sem background") },
+      tabsCreateUnavailable: true
+    });
+    await settle();
+    el("open-player").click();
+    await settle();
+    assert.match(el("status").textContent, /Não foi possível abrir a página da extensão/);
+    assert.notEqual(failing.window.__closed, true);
+
+    failing.window.close();
+    const readerFailure = createPopup({
+      tabMessages: { "soaa:pdf:metadata": null, "soaa:study:metadata": videoMetadata, "soaa:scan": { ok: true, payload: videoPayload } },
+      tabCreateError: new Error("aba bloqueada"),
+      api: studyApi
+    });
+    await settle();
+    el("open-pdf-reader").click();
+    await settle();
+    assert.match(el("status").textContent, /Reabra a extensão para abrir o leitor/);
+  });
+
+  it("recupera o painel de estudo quando a primeira leitura da aba falha", async () => {
+    const app = createPopup({
+      tabsQueryErrors: [new Error("leitura inicial falhou")],
+      tabMessages: { "soaa:pdf:metadata": null, "soaa:study:metadata": videoMetadata, "soaa:scan": { ok: true, payload: videoPayload } },
+      api: studyApi
+    });
+    await settle();
+    assert.match(el("study-connection").textContent, /Verificando/);
+    app.window.dispatchEvent(new app.window.CustomEvent("soaa:extension-demo-mode", { detail: { enabled: false } }));
+    await settle();
+    assert.match(el("study-connection").textContent, /Conectado ao SOAA/);
+  });
+
+  it("avisa quando o modo demonstração não inicia", async () => {
+    createPopup({
+      storageGetErrors: ["extensionDemoState"],
+      tabMessages: { "soaa:pdf:metadata": null, "soaa:study:metadata": videoMetadata, "soaa:scan": { ok: true, payload: videoPayload } },
+      api: studyApi
+    });
+    await settle();
+    assert.match(el("status").textContent, /Falha ao iniciar a extensão/);
+    assert.match(el("study-connection").textContent, /Verificando/);
+  });
+
+  it("avisa quando o painel não inicia ao carregar ou sair do modo demo", async () => {
+    createPopup({
+      storageGetErrors: ["settings"],
+      tabMessages: { "soaa:pdf:metadata": null, "soaa:study:metadata": videoMetadata, "soaa:scan": { ok: true, payload: videoPayload } },
+      api: studyApi
+    });
+    await settle();
+    assert.match(el("status").textContent, /Não foi possível iniciar o painel/);
+
+    const app = createPopup({
+      state: { extensionDemoEnabled: true },
+      tabMessages: { "soaa:pdf:metadata": null, "soaa:study:metadata": videoMetadata, "soaa:scan": { ok: true, payload: videoPayload } },
+      api: studyApi
+    });
+    await settle();
+    app.storageGetErrors.push("extensionDemoEnabled");
+    el("toggle-demo").click();
+    await settle();
+    assert.match(el("status").textContent, /Não foi possível iniciar o painel/);
+  });
+
+  it("pede permissão de arquivo para página HTML local em vez de abrir o leitor de PDF", async () => {
+    const page = createPopup({
+      tab: { id: 34, url: "file:///C:/docs/notas.html", title: "Notas" },
+      tabMessages: { "soaa:pdf:metadata": null, "soaa:docs:metadata": new Error("sem script") },
+      api: studyApi
+    });
+    await settle();
+    el("enable-current-site").click();
+    await settle();
+    assert.equal(page.scripts.length, 1);
+    assert.deepEqual(Array.from(page.scripts[0].files), ["content-docs.js", "content-pdf.js"]);
+    assert.equal(el("enable-current-site").textContent, "Acompanhamento ativado neste site");
+    assert.equal(el("enable-current-site").disabled, false);
   });
 });

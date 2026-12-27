@@ -35,32 +35,41 @@ Abra o painel na página da aula para consultar o contexto do SOAA sem trocar de
 
 | Área | O que aparece no painel |
 |---|---|
-| Curso e matéria | Associação existente entre vídeo/playlist, matéria e curso |
+| Curso e matéria | Catálogos do SOAA para associar vídeo/playlist a uma matéria e a um curso |
 | Aula e progresso | Título, posição atual e posição da playlist quando disponível |
 | Retomar | Checkpoint salvo; a ação acontece somente ao clicar em “Retomar” |
 | Foco | Estado do Pomodoro ou Deep Focus, com iniciar, pausar e retomar via ponte local |
 | Brain Dump | Nota vinculada à aula, playlist, matéria e curso |
+| Por que parei | Motivo opcional da pausa vinculado à aula, matéria, curso e foco, com histórico local |
 | Conexão | Estado do SOAA, modo demo e próximo compromisso disponível |
 
-### Leitura de PDF no Edge e Chrome
+### Leitura de PDF no Edge, Chrome e Firefox
 
-Se o navegador bloquear um endereço local, use **Escolher PDF** ou **PDFs recentes**. Veja [acesso local e falhas de comunicação](PDF-READER.md#pdf-local-no-edge-e-chrome).
+O mesmo leitor de PDF está disponível nas extensões Firefox e Chromium/Edge. No Firefox, use **Abrir PDF local no leitor SOAA** no popup ou escolha o arquivo no próprio leitor; um PDF local aberto no visualizador nativo não é lido diretamente e pode ser acompanhado pelo leitor sem permissão `file://`.
+
+Se o navegador bloquear um endereço local, use **Escolher PDF** ou **PDFs recentes**. Veja [acesso local e falhas de comunicação](PDF-READER.md#pdf-local-no-edge-chrome-e-firefox).
 
 Ao retomar um PDF em outro perfil, a página recuperada do SOAA também fica salva no navegador para a próxima abertura pelo seletor. A consulta requer a ponte atualizada no SOAA Desktop.
 
 **PDFs recentes** reúne as últimas leituras locais e as registradas no SOAA Desktop atualizado. Use **Guardar cópia do PDF atual** para retomar sem selecionar o arquivo de novo neste perfil. Para registrar a leitura no SOAA, mude de página ou clique em **Marcar leitura**. O PDF não é enviado ao aplicativo.
 
-As folhas inseridas aparecem em verde, por exemplo **26 · Extra 1**. Escolha **Imagem** ou cole uma captura. Use **Editar imagens** para posicionar e redimensionar, depois **Anotar** para escrever por cima. É possível imprimir ou salvar em PNG a página atual. Consulte os [requisitos e limites do editor](PDF-READER.md).
+As folhas inseridas aparecem em verde, por exemplo **26 · Extra 1**. Com uma folha extra selecionada, **Mover ↑** e **Mover ↓** mudam sua posição, **Excluir folha** pede confirmação e **Desfazer exclusão** restaura a folha com a tinta, a nota e as imagens locais; o PDF original nunca é regravado. Escolha **Imagem** ou cole uma captura. Use **Editar imagens** para posicionar e redimensionar, depois **Anotar** para escrever por cima. É possível imprimir ou salvar em PNG a página atual. Consulte os [requisitos e limites do editor](PDF-READER.md).
 
 O leitor local da extensão usa PDF.js para abrir PDFs pelo seletor **Escolher PDF**, salvar a última página e retomar a leitura. A ferramenta **Caneta** registra traços em uma camada transparente por página; também é possível selecionar a cor e alternar para **Marca-texto**, com traço mais largo e translúcido. O cabeçalho permanece visível ao rolar. O arquivo original não é modificado. Para PDFs abertos no visualizador nativo do navegador, use a opção de abrir no leitor SOAA, pois o Edge não permite que a extensão leia ou altere diretamente a interface interna do visualizador.
 
 Use **Preencher largura** para ocupar todo o espaço entre as laterais ou **Página inteira** para ver a folha completa. À esquerda, **Adicionar página** cria uma folha de resolução logo após a atual. Salve as notas e a tinta separadamente. O caderno fica no perfil local do navegador e preserva a numeração original do PDF para o SOAA.
 
-No leitor do Edge ou Chrome, clique em **Anotar** para usar caneta com pressão, marca-texto ou borracha de traço. Escolha a espessura, use **Ctrl+Z** e **Ctrl+Y** e clique em **Salvar anotação**. A validação com a MT500 física está pendente.
+No leitor do Edge, Chrome ou Firefox, clique em **Anotar** para usar caneta com pressão, marca-texto ou borracha de traço. Escolha a espessura, use **Ctrl+Z** e **Ctrl+Y** e clique em **Salvar anotação**. A validação com a MT500 física está pendente.
+
+Clique em **Modo prova** para abrir um painel flutuante com nome, instituição, matéria, data opcional, duração e cronômetro de iniciar, pausar, retomar e finalizar. Arraste o painel pela alça; a posição fica limitada à janela e pode voltar ao padrão. O estado é guardado localmente por PDF, e as notas rápidas vinculam o documento, a página exibida e a sessão de prova ao SOAA pela ponte local. No modo demo, a prova fica só na sessão e as notas não são enviadas; em falha de conexão ou fila offline, o texto digitado é preservado. O contrato do backend do SOAA Desktop já persiste `kind`, `examSessionId`, `examName` e `examSubject` em `pdf_annotations` (schema 25), validado por testes Rust/SQLite, pela ponte HTTP real com o binário debug em execução e banco temporário e pelo E2E integrado da extensão em Edge/Chrome headless (`qa/pdf-exam-bridge.cjs`); a validação visual e o pareamento manual em Edge/Chrome não-headless com o SOAA Desktop instalado continuam pendentes.
 
 O plano do leitor com folhas de resposta, notas e modo prova está em [PDF-READER.md](PDF-READER.md).
 
 As alterações mais recentes corrigem um fundo branco que encobria a página e a sobreposição dos controles durante a rolagem. Recarregue a extensão em `edge://extensions` para receber essa correção. A confirmação visual no Edge real ainda está pendente.
+
+Na área **Curso e matéria**, os seletores carregam os catálogos do SOAA local e permitem associar o vídeo ou a playlist diretamente na página. O vínculo é salvo no armazenamento local antes da sincronização e o painel confirma quando foi salvo, enfileirado para quando o SOAA voltar ou atualizado no modo demo.
+
+O campo **Por que parei? (opcional)** registra até 240 caracteres vinculados à aula, ao vídeo e ao snapshot do foco atual. O motivo é salvo localmente antes da sincronização, inclusive na fila offline, e o painel mantém o texto digitado com erro visível quando a ponte local está indisponível. No modo demo, a ação é confirmada sem persistir nem enviar dados reais.
 
 ## Instalação
 
@@ -72,6 +81,8 @@ Baixe ou clone este repositório e escolha a pasta do navegador. O código da ex
 2. Selecione **Carregar extensão temporária…**.
 3. Escolha `firefox/manifest.json`.
 4. Recarregue a página do YouTube que já estava aberta.
+
+Em instalações novas, o ícone da extensão aparece na barra principal do Firefox (`action.default_area: "navbar"`). O Firefox memoriza a posição por ID de extensão; se um perfil que já teve a extensão mantiver o ícone apenas no menu de Extensões, fixe-o manualmente por esse menu.
 
 ### Microsoft Edge / Chrome
 
@@ -131,6 +142,7 @@ A atualização ocorre pela troca do arquivo JSON. A extensão não publica víd
 
 - O aplicativo guarda os registros em SQLite. A extensão se comunica com a ponte local autenticada em `127.0.0.1:3333`.
 - Com o aplicativo fechado, envios pendentes ficam no navegador. A fila comporta os 500 itens mais recentes. Reconecte antes de atingir esse limite para evitar perder registros antigos.
+- O histórico local de “por que parei” guarda até 100 motivos no navegador, mais recentes primeiro, para não perder o registro quando a ponte local está offline.
 - O acesso opcional à API do YouTube consulta o Google para obter playlists. O pareamento local com o SOAA independe dessa autorização.
 - A extensão não automatiza curtidas, inscrições, comentários ou reprodução em segundo plano.
 

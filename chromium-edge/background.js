@@ -33,9 +33,27 @@ async function studyRequest(url, options = {}) {
   try { data = raw ? JSON.parse(raw) : null; } catch { /* mantém resposta textual para diagnóstico */ }
   return { ok: response.ok, status: response.status, data };
 }
+async function saveLocalAssociation(payload) {
+  if (!payload) return;
+  const association = { subjectId: payload.subjectId ?? null, courseId: payload.courseId ?? null, stepId: payload.stepId ?? null };
+  const { assoc_by_video: videos = {}, assoc_by_playlist: playlists = {} } = await browser.storage.local.get(["assoc_by_video", "assoc_by_playlist"]);
+  const updates = { extensionStudyContext: { ...association, roadmapId: association.courseId, roadmapNodeId: association.stepId } };
+  if (payload.videoId) updates.assoc_by_video = { ...videos, [payload.videoId]: association };
+  if (payload.playlistId) updates.assoc_by_playlist = { ...playlists, [payload.playlistId]: association };
+  await browser.storage.local.set(updates);
+}
+async function saveLocalStopReason(payload) {
+  const reason = String(payload?.stopReason || "").trim();
+  if (!reason) return;
+  const { stopReasonHistory = [] } = await browser.storage.local.get("stopReasonHistory");
+  const history = Array.isArray(stopReasonHistory) ? stopReasonHistory : [];
+  await browser.storage.local.set({ stopReasonHistory: [{ ...payload, stopReason: reason, createdAt: Date.now() }, ...history].slice(0, 100) });
+}
 async function studySend(type, payload) {
   const { extensionDemoEnabled = false } = await browser.storage.local.get("extensionDemoEnabled");
   if (extensionDemoEnabled) return { ok: true, demo: true };
+  if (type === "soaa:study:associate") await saveLocalAssociation(payload);
+  await saveLocalStopReason(payload);
   const queueKey = "studyRetryQueue";
   const { [queueKey]: queued = [] } = await browser.storage.local.get(queueKey);
   const endpoint = type === "soaa:study:associate" ? `${STUDY_API}/associate`
@@ -69,7 +87,7 @@ async function studySend(type, payload) {
   }
   // Uma posição antiga reenviada após o próximo sucesso faria a leitura retroceder.
   const reading = type === "soaa:study:pdf-register" || type === "soaa:study:doc-progress";
-  const source = payload.sourceUrl || payload.url;
+  const source = payload?.sourceUrl || payload?.url;
   const current = reading && source ? queued.filter(item =>
     item.endpoint !== endpoint || (item.payload?.sourceUrl || item.payload?.url) !== source ||
     ["subjectId", "courseId", "roadmapId", "roadmapNodeId"].some(key =>
@@ -656,9 +674,13 @@ async function searchPlaylists(query) {
 async function panelState(video = {}) {
   const { extensionDemoEnabled = false, extensionDemoState = {} } = await browser.storage.local.get(["extensionDemoEnabled", "extensionDemoState"]);
   if (extensionDemoEnabled) {
+    const demoSubject = { id: extensionDemoState.subjectId || -1, name: extensionDemoState.subject || "Cálculo" };
+    const demoCourse = extensionDemoState.courseId ? { id: extensionDemoState.courseId, name: extensionDemoState.course || "Engenharia Mecatrônica" } : null;
     return { ok: true, demo: true, connected: false,
-      subject: { id: extensionDemoState.subjectId || -1, name: extensionDemoState.subject || "Cálculo" },
-      course: extensionDemoState.courseId ? { id: extensionDemoState.courseId, name: extensionDemoState.course || "Engenharia Mecatrônica" } : null,
+      subject: demoSubject,
+      course: demoCourse,
+      subjects: [demoSubject],
+      courses: demoCourse ? [demoCourse] : [],
       playlist: video.playlistId ? { title: video.playlistTitle || "Playlist atual" } : null,
       resumeSeconds: Number(extensionDemoState.resumeSeconds) || 0,
       focus: { mode: extensionDemoState.focusMode || "pomodoro", status: extensionDemoState.focusDeadline ? "running" : "idle", remainingSeconds: Math.max(0, Math.ceil(((extensionDemoState.focusDeadline || 0) - Date.now()) / 1000)) },
@@ -673,9 +695,12 @@ async function panelState(video = {}) {
   const failed = [status, subjectsResult, coursesResult, associationResult, resumeResult, focusResult].find((result) => !result.ok);
   if (failed) throw new Error(failed.data?.error || `SOAA HTTP ${failed.status}`);
   const association = associationResult.data?.association || null;
-  const subject = (subjectsResult.data || []).find((item) => item.id === association?.subjectId) || null;
-  const course = (coursesResult.data || []).find((item) => item.id === association?.courseId) || null;
+  const subjects = subjectsResult.data || [];
+  const courses = coursesResult.data || [];
+  const subject = subjects.find((item) => item.id === association?.subjectId) || null;
+  const course = courses.find((item) => item.id === association?.courseId) || null;
   return { ok: true, connected: true, subject, course: course ? { id: course.id, name: course.title } : null,
+    subjects, courses: courses.map((item) => ({ id: item.id, name: item.title })),
     playlist: video.playlistId ? { title: video.playlistTitle || "Playlist atual" } : null,
     resumeSeconds: Number(resumeResult.data?.timestampCurrentSeconds) || 0,
     focus: focusResult.data || { mode: "idle", status: "idle", remainingSeconds: 0 },

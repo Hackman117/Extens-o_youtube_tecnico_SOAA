@@ -46,6 +46,7 @@
   "action": {
     "default_title": "YouTube Técnico → SOAA",
     "default_popup": "popup.html",
+    "default_area": "navbar",
     "default_icon": {
       "48": "icons/icon-48.png",
       "96": "icons/icon-96.png"

@@ -259,6 +259,178 @@ describe("background Firefox · ponte local-first e fila de retransmissão", () 
     assert.deepEqual(JSON.parse(runtime.requests[6].body), { action: "start", mode: "pomodoro", subjectId: 4, goal: "Rever derivadas" });
   });
 
+  it("expoe catalogos no estado do painel e salva associacao local antes de sincronizar", async () => {
+    const subjects = [{ id: 4, name: "Calculo" }, { id: 5, name: "Fisica" }];
+    const courses = [{ id: 9, title: "Engenharia" }];
+    const runtime = loadBackground({
+      state: { settings: { soaaToken: "secret" } },
+      responses: [
+        { data: { ok: true } }, { data: subjects }, { data: courses },
+        { data: { association: { subjectId: 4, courseId: 9 } } },
+        { data: { timestampCurrentSeconds: 10 } },
+        { data: { mode: "pomodoro", status: "idle", remainingSeconds: 0 } },
+        { data: {} }, { data: {} }, { data: {} }
+      ]
+    });
+    const panel = await send(runtime, { type: "soaa:study:panel-state", video: { videoId: "v1", url: "https://www.youtube.com/watch?v=v1" } });
+    assert.deepEqual(Array.from(panel.subjects, (item) => ({ ...item })), subjects);
+    assert.deepEqual(Array.from(panel.courses, (item) => ({ ...item })), [{ id: 9, name: "Engenharia" }]);
+
+    const savedVideo = await send(runtime, { type: "soaa:study:associate", payload: { videoId: "v1", playlistId: null, subjectId: 4, courseId: 9, stepId: null } });
+    assert.equal(savedVideo.ok, true);
+    assert.equal(runtime.requests[6].url, "http://127.0.0.1:3333/api/extension/associate");
+    assert.deepEqual({ ...runtime.state.assoc_by_video.v1 }, { subjectId: 4, courseId: 9, stepId: null });
+    assert.deepEqual({ ...runtime.state.extensionStudyContext }, { subjectId: 4, courseId: 9, stepId: null, roadmapId: 9, roadmapNodeId: null });
+    assert.equal(runtime.state.assoc_by_playlist, undefined);
+
+    const savedPlaylist = await send(runtime, { type: "soaa:study:associate", payload: { videoId: null, playlistId: "pl1", subjectId: null, courseId: null, stepId: 3 } });
+    assert.equal(savedPlaylist.ok, true);
+    assert.deepEqual({ ...runtime.state.assoc_by_playlist.pl1 }, { subjectId: null, courseId: null, stepId: 3 });
+    assert.deepEqual({ ...runtime.state.extensionStudyContext }, { subjectId: null, courseId: null, stepId: 3, roadmapId: null, roadmapNodeId: 3 });
+    assert.deepEqual({ ...runtime.state.assoc_by_video.v1 }, { subjectId: 4, courseId: 9, stepId: null });
+
+    const savedBoth = await send(runtime, { type: "soaa:study:associate", payload: { videoId: "v2", playlistId: "pl1", subjectId: 5, courseId: null, stepId: null } });
+    assert.equal(savedBoth.ok, true);
+    assert.deepEqual({ ...runtime.state.assoc_by_video.v2 }, { subjectId: 5, courseId: null, stepId: null });
+    assert.deepEqual({ ...runtime.state.assoc_by_playlist.pl1 }, { subjectId: 5, courseId: null, stepId: null });
+    assert.deepEqual({ ...runtime.state.assoc_by_video.v1 }, { subjectId: 4, courseId: 9, stepId: null });
+
+    const previous = JSON.stringify(runtime.state.extensionStudyContext);
+    const missing = await send(runtime, { type: "soaa:study:associate" });
+    assert.equal(missing.ok, true);
+    assert.equal(JSON.stringify(runtime.state.extensionStudyContext), previous);
+
+    const demo = loadBackground({ state: { extensionDemoEnabled: true } });
+    const demoAssociate = await send(demo, { type: "soaa:study:associate", payload: { videoId: "v1", subjectId: 4 } });
+    assert.deepEqual({ ...demoAssociate }, { ok: true, demo: true });
+    assert.equal(demo.state.assoc_by_video, undefined);
+    assert.equal(demo.requests.length, 0);
+  });
+
+  it("publica catalogos demo no estado do painel e degrada sem curso configurado", async () => {
+    const withCourse = loadBackground({ state: { extensionDemoEnabled: true, extensionDemoState: { subjectId: 7, subject: "Calculo", courseId: "mech", course: "Engenharia" } } });
+    const panel = await send(withCourse, { type: "soaa:study:panel-state", video: { videoId: "v1", playlistId: "pl1", playlistTitle: "Curso X" } });
+    assert.deepEqual(Array.from(panel.subjects, (item) => ({ ...item })), [{ id: 7, name: "Calculo" }]);
+    assert.deepEqual(Array.from(panel.courses, (item) => ({ ...item })), [{ id: "mech", name: "Engenharia" }]);
+    assert.deepEqual({ ...panel.course }, { id: "mech", name: "Engenharia" });
+    assert.deepEqual({ ...panel.playlist }, { title: "Curso X" });
+    const fallbackPlaylist = await send(withCourse, { type: "soaa:study:panel-state", video: { playlistId: "pl1" } });
+    assert.deepEqual({ ...fallbackPlaylist.playlist }, { title: "Playlist atual" });
+
+    const namedFallback = loadBackground({ state: { extensionDemoEnabled: true, extensionDemoState: { courseId: "mech" } } });
+    const namedPanel = await send(namedFallback, { type: "soaa:study:panel-state", video: { videoId: "v1" } });
+    assert.deepEqual({ ...namedPanel.subject }, { id: -1, name: "C\u00e1lculo" });
+    assert.deepEqual({ ...namedPanel.course }, { id: "mech", name: "Engenharia Mecatr\u00f4nica" });
+
+    const bare = loadBackground({ state: { extensionDemoEnabled: true } });
+    const barePanel = await send(bare, { type: "soaa:study:panel-state", video: { videoId: "v1" } });
+    assert.deepEqual(Array.from(barePanel.subjects, (item) => ({ ...item })), [{ id: -1, name: "C\u00e1lculo" }]);
+    assert.equal(barePanel.courses.length, 0);
+    assert.equal(barePanel.course, null);
+    assert.equal(barePanel.playlist, null);
+  });
+
+  it("cobre nomes e foco demo no estado do painel", async () => {
+    const running = loadBackground({
+      state: { extensionDemoEnabled: true, extensionDemoState: { subjectId: 7, focusMode: "deep_work", focusDeadline: Date.now() + 90_000 } }
+    });
+    const runningPanel = await send(running, { type: "soaa:study:panel-state", video: {} });
+    assert.deepEqual({ ...runningPanel.subject }, { id: 7, name: "C\u00e1lculo" });
+    assert.deepEqual(Array.from(runningPanel.subjects, (item) => ({ ...item })), [{ id: 7, name: "C\u00e1lculo" }]);
+    assert.equal(runningPanel.courses.length, 0);
+    assert.equal(runningPanel.focus.mode, "deep_work");
+    assert.equal(runningPanel.focus.status, "running");
+    assert.ok(runningPanel.focus.remainingSeconds > 0);
+
+    const paused = loadBackground({
+      state: { extensionDemoEnabled: true, extensionDemoState: { subject: "F\u00edsica", courseId: "mech", course: "Engenharia", focusMode: "deep_work", focusPaused: true, focusRemainingSeconds: 42, focusDeadline: Date.now() + 42_000 } }
+    });
+    const pausedPanel = await send(paused, { type: "soaa:study:panel-state", video: {} });
+    assert.equal(pausedPanel.subject.id, -1);
+    assert.equal(pausedPanel.subject.name, "F\u00edsica");
+    assert.deepEqual({ ...pausedPanel.course }, { id: "mech", name: "Engenharia" });
+    assert.equal(pausedPanel.focus.mode, "deep_work");
+    if (chromiumBuild) {
+      assert.equal(pausedPanel.focus.status, "running");
+      assert.ok(pausedPanel.focus.remainingSeconds > 0);
+    } else {
+      assert.equal(pausedPanel.focus.status, "paused");
+      assert.equal(pausedPanel.focus.remainingSeconds, 42);
+    }
+
+    const fallback = loadBackground({
+      state: { extensionDemoEnabled: true, extensionDemoState: { focusPaused: true } }
+    });
+    const fallbackPanel = await send(fallback, { type: "soaa:study:panel-state", video: {} });
+    assert.equal(fallbackPanel.focus.remainingSeconds, 0);
+    assert.equal(fallbackPanel.focus.status, chromiumBuild ? "idle" : "paused");
+    assert.equal(fallbackPanel.subject.id, -1);
+    assert.equal(fallbackPanel.subject.name, "C\u00e1lculo");
+  });
+
+  it("trata catalogos ausentes, associacao sem vinculo e falha com e sem mensagem no painel online", async () => {
+    const empty = loadBackground({
+      state: { settings: { soaaToken: "secret" } },
+      responses: [
+        { data: { ok: true } },
+        { text: async () => "null" },
+        { text: async () => "null" },
+        { text: async () => "null" },
+        { text: async () => "null" },
+        { text: async () => "null" }
+      ]
+    });
+    const emptyPanel = await send(empty, { type: "soaa:study:panel-state", video: {} });
+    assert.deepEqual(Array.from(emptyPanel.subjects), []);
+    assert.deepEqual(Array.from(emptyPanel.courses), []);
+    assert.equal(emptyPanel.subject, null);
+    assert.equal(emptyPanel.course, null);
+    assert.equal(emptyPanel.playlist, null);
+    assert.equal(emptyPanel.resumeSeconds, 0);
+    assert.deepEqual({ ...emptyPanel.focus }, { mode: chromiumBuild ? "idle" : "pomodoro", status: "idle", remainingSeconds: 0 });
+    assert.equal(emptyPanel.nextCommitment, "");
+    for (const request of empty.requests) assert.equal(request.headers.Authorization, "Bearer secret");
+    assert.equal(empty.requests[3].url, "http://127.0.0.1:3333/api/extension/association?videoId=&playlistId=");
+    assert.equal(empty.requests[4].url, "http://127.0.0.1:3333/api/extension/resume-point?url=");
+
+    const unmatched = loadBackground({
+      state: { settings: { soaaToken: "secret" } },
+      responses: [
+        { data: { ok: true } },
+        { data: [{ id: 4, name: "C\u00e1lculo" }] },
+        { data: [{ id: 9, title: "Engenharia" }] },
+        { data: { association: { subjectId: 99, courseId: 99 } } },
+        { data: { timestampCurrentSeconds: 0 } },
+        { data: { mode: "pomodoro", status: "idle", remainingSeconds: 1500, nextCommitment: "Revisar limites" } }
+      ]
+    });
+    const unmatchedPanel = await send(unmatched, { type: "soaa:study:panel-state", video: { playlistId: "pl9", playlistTitle: "Curso de C\u00e1lculo" } });
+    assert.equal(unmatchedPanel.subject, null);
+    assert.equal(unmatchedPanel.course, null);
+    assert.deepEqual(Array.from(unmatchedPanel.subjects, (item) => ({ ...item })), [{ id: 4, name: "C\u00e1lculo" }]);
+    assert.deepEqual(Array.from(unmatchedPanel.courses, (item) => ({ ...item })), [{ id: 9, name: "Engenharia" }]);
+    assert.deepEqual({ ...unmatchedPanel.playlist }, { title: "Curso de C\u00e1lculo" });
+    assert.equal(unmatchedPanel.resumeSeconds, 0);
+    assert.equal(unmatchedPanel.focus.remainingSeconds, 1500);
+    assert.equal(unmatchedPanel.nextCommitment, "Revisar limites");
+
+    const failedWithMessage = loadBackground({
+      state: { settings: { soaaToken: "secret" } },
+      responses: [{ ok: false, status: 503, data: { error: "SOAA em manuten\u00e7\u00e3o" } }]
+    });
+    const messagePanel = await send(failedWithMessage, { type: "soaa:study:panel-state", video: { videoId: "v1", url: "https://www.youtube.com/watch?v=v1" } });
+    assert.equal(messagePanel.ok, false);
+    assert.equal(messagePanel.error, "SOAA em manuten\u00e7\u00e3o");
+
+    const failedWithoutBody = loadBackground({
+      state: { settings: { soaaToken: "secret" } },
+      responses: [{ ok: false, status: 503, text: async () => "null" }]
+    });
+    const statusPanel = await send(failedWithoutBody, { type: "soaa:study:panel-state", video: {} });
+    assert.equal(statusPanel.ok, false);
+    assert.equal(statusPanel.error, "SOAA HTTP 503");
+  });
+
   it("não envia comandos de foco no demo e preserva erro do painel quando o desktop está offline", async () => {
     const demo = loadBackground({ state: { extensionDemoEnabled: true } });
     const demoCommand = await send(demo, { type: "soaa:focus:command", action: "start", mode: "pomodoro", subjectId: 1 });
@@ -600,6 +772,81 @@ describe("background Firefox · ponte local-first e fila de retransmissão", () 
     assert.equal(commandFailure.state.lastCapture, undefined);
     await commandFailure.menuClick.listeners[0]({ menuItemId: "soaa-capture" }, { id: 7 });
     assert.equal(commandFailure.state.lastCapture, undefined);
+  });
+
+  it("persiste por que parei com aula e foco localmente antes de sincronizar, mesmo offline", async () => {
+    const record = {
+      stopReason: "Dúvida na derivada", note: "Dúvida na derivada", content: "Dúvida na derivada",
+      url: "https://www.youtube.com/watch?v=v1", title: "Cálculo I", videoId: "v1", playlistId: "pl1",
+      timestampSeconds: 42, subjectId: 4, roadmapId: 9,
+      focus: { mode: "deep_work", status: "running", remainingSeconds: 901 }
+    };
+    const runtime = loadBackground({
+      state: { settings: { soaaToken: "secret" }, stopReasonHistory: [{ reason: "antigo" }] },
+      responses: [{ data: { ok: true } }]
+    });
+    const sent = await send(runtime, { type: "soaa:study:note", payload: record });
+    assert.equal(sent.ok, true);
+    assert.equal(runtime.requests[0].url, "http://127.0.0.1:3333/api/extension/quick-note");
+    const body = JSON.parse(runtime.requests[0].body);
+    assert.equal(body.stopReason, "Dúvida na derivada");
+    assert.deepEqual(body.focus, record.focus);
+    assert.equal(runtime.state.stopReasonHistory.length, 2);
+    assert.equal(runtime.state.stopReasonHistory[0].stopReason, "Dúvida na derivada");
+    assert.equal(runtime.state.stopReasonHistory[0].videoId, "v1");
+    assert.equal(runtime.state.stopReasonHistory[0].subjectId, 4);
+    assert.equal(runtime.state.stopReasonHistory[0].timestampSeconds, 42);
+    assert.deepEqual({ ...runtime.state.stopReasonHistory[0].focus }, record.focus);
+    assert.equal(runtime.state.stopReasonHistory[0].createdAt > 0, true);
+    assert.equal(runtime.state.stopReasonHistory[1].reason, "antigo");
+
+    const offline = loadBackground({
+      state: { settings: { soaaToken: "secret" } },
+      fetchError: new Error("ponte indisponível")
+    });
+    const queued = await send(offline, { type: "soaa:study:note", payload: { ...record, stopReason: "  Pausa offline  " } });
+    assert.equal(queued.ok, false);
+    assert.equal(queued.queued, true);
+    assert.equal(queued.error, "ponte indisponível");
+    assert.equal(offline.state.stopReasonHistory.length, 1);
+    assert.equal(offline.state.stopReasonHistory[0].stopReason, "Pausa offline");
+    assert.deepEqual({ ...offline.state.stopReasonHistory[0].focus }, record.focus);
+    assert.equal(offline.state.studyRetryQueue.length, 1);
+    assert.equal(offline.state.studyRetryQueue[0].payload.stopReason, "  Pausa offline  ");
+
+    const brokenHistory = loadBackground({
+      state: { settings: { soaaToken: "secret" }, stopReasonHistory: "corrompida" },
+      responses: [{ data: { ok: true } }]
+    });
+    const recovered = await send(brokenHistory, { type: "soaa:study:note", payload: { ...record, stopReason: "Nova pausa" } });
+    assert.equal(recovered.ok, true);
+    assert.equal(brokenHistory.state.stopReasonHistory.length, 1);
+    assert.equal(brokenHistory.state.stopReasonHistory[0].stopReason, "Nova pausa");
+
+    const blank = loadBackground({ state: { settings: { soaaToken: "secret" } }, responses: [{ data: { ok: true } }] });
+    const blankSent = await send(blank, { type: "soaa:study:note", payload: { stopReason: "   ", note: "só nota" } });
+    assert.equal(blankSent.ok, true);
+    assert.equal(blank.state.stopReasonHistory, undefined);
+
+    const capped = loadBackground({
+      state: {
+        settings: { soaaToken: "secret" },
+        stopReasonHistory: Array.from({ length: 100 }, (_, index) => ({ stopReason: `antiga-${index}` }))
+      },
+      responses: [{ data: { ok: true } }]
+    });
+    const cappedSent = await send(capped, { type: "soaa:study:note", payload: { ...record, stopReason: "Mais recente" } });
+    assert.equal(cappedSent.ok, true);
+    assert.equal(capped.state.stopReasonHistory.length, 100);
+    assert.equal(capped.state.stopReasonHistory[0].stopReason, "Mais recente");
+    assert.equal(capped.state.stopReasonHistory[99].stopReason, "antiga-98");
+
+    const demo = loadBackground({ state: { extensionDemoEnabled: true } });
+    const demoNote = await send(demo, { type: "soaa:study:note", payload: { ...record, stopReason: "Motivo demo" } });
+    assert.deepEqual({ ...demoNote }, { ok: true, demo: true });
+    assert.equal(demo.state.stopReasonHistory, undefined);
+    assert.equal(demo.state.studyRetryQueue, undefined);
+    assert.equal(demo.requests.length, 0);
   });
 });
 

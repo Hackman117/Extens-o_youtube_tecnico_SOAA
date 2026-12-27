@@ -111,6 +111,9 @@ test("o leitor SOAA captura rabiscos por página e salva a anotação sem enviar
   assert.ok(Object.keys(storage).some(key=>key.startsWith("pdf-ink:")&&key.endsWith(":1")),"o rabisco deve ficar disponível ao reabrir esta página no mesmo navegador");
   assert.ok(drawn.some(call=>call[0]==="line"),"a tinta deve aparecer sobre a página renderizada");
   assert.ok(drawn.some(call=>call[0]==="stroke"&&call[1]===0.28&&call[2]==="#00aaee"),"o marca-texto deve ser translúcido e usar a cor escolhida");
+  const strokesBeforeReload=drawn.filter(call=>call[0]==="stroke").length;
+  await open();
+  assert.ok(drawn.filter(call=>call[0]==="stroke").length>strokesBeforeReload,"o rabisco salvo deve voltar a aparecer ao reabrir o documento");
   el("ink-mode").value="eraser";
   point("pointerdown",20,30);
   point("pointerup",20,30);
@@ -119,6 +122,4 @@ test("o leitor SOAA captura rabiscos por página e salva a anotação sem enviar
   const cleared=sent.filter(message=>message.type==="soaa:study:pdf-note").at(-1);
   assert.deepEqual(JSON.parse(cleared.payload.content).strokes,[],"a borracha deve apagar o traço que toca e salvar o resultado");
   assert.equal(sent.some(message=>message.type==="soaa:study:pdf-register"&&message.payload.fileBytes),false,"o conteúdo do PDF não deve ser enviado ao SOAA");
-  await open();
-  assert.ok(drawn.filter(call=>call[0]==="stroke").length>=2,"a anotação salva deve ser desenhada de novo ao reabrir o PDF");
 });

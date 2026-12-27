@@ -44,8 +44,19 @@ describe(`contratos de manifesto, páginas e catálogo (${isChromium ? "Chromium
     }
   });
 
+  it("botão da extensão fica fixo na barra principal no Firefox e não usa chave exclusiva no Chromium", () => {
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
+    assert.ok(manifest.action, "manifesto deve declarar action");
+    assert.equal(manifest.action.default_popup, "popup.html");
+    if (isChromium) {
+      assert.equal(manifest.action.default_area, undefined, "Chromium não suporta action.default_area");
+    } else {
+      assert.equal(manifest.action.default_area, "navbar", "Firefox deve fixar o botão na barra principal");
+    }
+  });
+
   it("HTMLs referenciam apenas scripts/CSS locais existentes e sem script inline", () => {
-    for (const page of ["popup.html", "library.html", "options.html", "player.html"]) {
+    for (const page of ["popup.html", "library.html", "options.html", "player.html", "pdf-reader.html"]) {
       const dom = new JSDOM(fs.readFileSync(path.join(root, page), "utf8"));
       const { document } = dom.window;
       const scripts = [...document.querySelectorAll("script")];
@@ -64,6 +75,40 @@ describe(`contratos de manifesto, páginas e catálogo (${isChromium ? "Chromium
       }
       dom.window.close();
     }
+  });
+
+  it("leitor de PDF carrega scripts locais e pdf.js vendorizado sem código remoto", () => {
+    const html = fs.readFileSync(path.join(root, "pdf-reader.html"), "utf8");
+    const dom = new JSDOM(html);
+    const scripts = [...dom.window.document.querySelectorAll("script")].map((script) => script.getAttribute("src"));
+    for (const script of [
+      "pdf-pages.js",
+      "pdf-shelf.js",
+      "pdf-recent.js",
+      "pdf-media.js",
+      "pdf-notebook.js",
+      "pdf-ink.js",
+      "pdf-exam.js",
+      "pdf-exam-ui.js",
+      "pdf-reader.js"
+    ]) {
+      assert.ok(scripts.includes(script), `pdf-reader.html deve carregar ${script}`);
+      assert.ok(fs.existsSync(path.join(root, script)), `script do leitor ausente: ${script}`);
+    }
+    for (const asset of [
+      "pdf-reader.css",
+      "vendor/pdfjs/pdf.min.mjs",
+      "vendor/pdfjs/pdf.worker.min.mjs",
+      "vendor/pdfjs/LICENSE"
+    ]) {
+      assert.ok(fs.existsSync(path.join(root, asset)), `asset do leitor ausente: ${asset}`);
+    }
+    if (isChromium) {
+      assert.equal(scripts[0], "compat.js", "pdf-reader.html deve carregar compat.js primeiro no Chromium");
+    } else {
+      assert.equal(scripts.includes("compat.js"), false, "Firefox não deve carregar compat.js no leitor de PDF");
+    }
+    dom.window.close();
   });
 
   it("catálogo universitário possui URLs HTTPS válidas e playlistIds únicos", () => {

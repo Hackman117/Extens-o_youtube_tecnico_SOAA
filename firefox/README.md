@@ -4,7 +4,9 @@
 
 A extensão salva posição de rolagem de páginas web, oferece retomada por banner e envia checkpoints ao SOAA local. PDFs servidos dentro de uma página (por exemplo, leitores PDF.js) são registrados no banco SQLite com página atual, total conhecido, matéria/curso e anotações por página. A fila de `browser.storage.local` retransmite os POSTs quando o SOAA volta a responder.
 
-O content script não consegue entrar em páginas internas protegidas do visualizador nativo (`chrome-extension://`, `edge://` ou `about:`). Para PDFs locais, habilite **Permitir acesso a URLs de arquivo** nas configurações da extensão; mesmo assim, alguns navegadores abrem o PDF em um visualizador interno isolado. Nesses casos, a extensão não pode ler a página e a captura automática não fica disponível. Abra o PDF em um leitor web acessível ou registre a página pelo SOAA.
+O Firefox tem o mesmo leitor de PDF da variante Chromium/Edge: **Abrir PDF local no leitor SOAA** no popup ou **Escolher PDF** no leitor abre o PDF com PDF.js vendorizado (`vendor/pdfjs/`), com caderno, notas, tinta, imagens, folhas extras que podem ser movidas, excluídas com confirmação e restauradas com **Desfazer exclusão**, PDFs recentes e Modo prova. O arquivo permanece no computador; só metadados e posição de leitura vão ao SOAA local. O leitor não carrega `compat.js`, usa `browser.*` diretamente e não lê nem injeta scripts no visualizador nativo de PDF local (`file:`): nesse caso o popup encaminha a aba ao leitor, que pede a seleção do arquivo.
+
+O content script não consegue entrar em páginas internas protegidas do visualizador nativo. Para outros PDFs locais, o popup só pede permissão `file://` quando o acompanhamento de uma página HTML local é acionado; PDF local aberto no leitor não exige essa permissão nem injeção. Para PDFs servidos por site, o content script registra a página quando o visualizador é acessível pela página; caso contrário, use o leitor local pelo seletor de arquivo.
 
 O acompanhamento começa nos domínios de documentação listados no manifesto. Para outro site, abra o popup e escolha **Ativar acompanhamento neste site**; a extensão solicita permissão opcional para aquele domínio e injeta os scripts na aba atual. URL/título e posição são sincronizados; o texto só é enviado quando você aciona a captura de trecho/anotação.
 
@@ -23,7 +25,7 @@ exporta tudo em JSON para importar na tela **Trilhas** do SOAA.
 1. Abra `about:debugging#/runtime/this-firefox` (não use “Instalar complemento de arquivo” para o XPI de desenvolvimento).
 2. Clique em **Carregar complemento temporário…**.
 3. Selecione `firefox/manifest.json`.
-4. Fixe o ícone na barra de ferramentas (⚙ → Fixar).
+4. Em instalação nova, o botão fica na barra principal porque o manifesto declara `action.default_area: "navbar"`. O Firefox memoriza a posição do botão por ID de extensão; se um perfil que já teve a extensão continuar com o botão apenas no menu de Extensões, fixe-o manualmente por esse menu (⚙ → Fixar).
 5. No SOAA, use **Configurações → Conectar extensão** para copiar o código temporário. Abra as opções da extensão e cole em **Conexão autenticada com o SOAA**. Repita após reiniciar o desktop; o código expira ao fechar o aplicativo.
 
 > O complemento temporário some ao fechar o Firefox. Um `.xpi` feito localmente não é assinado e o Firefox Release o rejeita como “corrompido”; para instalação permanente, o pacote precisa ser assinado pela Mozilla (AMO). A opção de assinatura desativada existe apenas no Developer Edition/Nightly e não é o fluxo recomendado.
@@ -153,10 +155,13 @@ manifest.json     manifesto MV3 (Firefox)
 background.js     API do YouTube, scraping, OAuth, histórico, cronômetro, roteador soaa:*
 content.js        leitura de playlist/watch, cronômetro e leitura do histórico
 lib/store.js      window.SOAA — armazenamento, normalização e exportação
-popup.*           captura da aba atual e envio/exportação
+popup.*           captura da aba atual, abertura do leitor de PDF e envio/exportação
 library.*         playlists salvas, importação por URL, OAuth e exportação
 options.*         configurações, OAuth, histórico e dados locais
 player.*          player embutido com fila e progresso automático
+pdf-reader.*      leitor de PDF local (PDF.js, caderno, tinta, imagens e Modo prova)
+pdf-*.js          módulos do leitor (páginas, histórico, mídia, caderno, prova e ferramentas)
+vendor/pdfjs/     PDF.js vendorizado com licença
 icons/            ícones 48/96/128
 ```
 
@@ -191,16 +196,15 @@ icons/            ícones 48/96/128
 
 ## Testes automatizados
 
-Os testes da camada Firefox executam os scripts num `vm` do Node, com APIs do navegador simuladas. Eles cobrem os contratos locais, não substituem smoke tests no Firefox real. O popup também tem testes de integração para pesquisa de livro: entrada, URL aberta, erro da API de abas e modo demo.
+Os testes da camada Firefox executam os scripts num `vm` do Node, com APIs do navegador simuladas (jsdom incluído). Eles cobrem os contratos locais e o leitor de PDF, mas não substituem smoke tests no Firefox real. O popup também tem testes de integração para pesquisa de livro, PDFs locais/recentes, falhas da ponte e modo demo.
 
 ```powershell
-npm.cmd run test:extension:firefox
-npm.cmd run test:extension:firefox:coverage
+npm.cmd run test:firefox
+npm.cmd run test:chromium
 ```
 
-- `npm run test:extension:firefox` executa **312 testes** em 22 suítes.
-- `npm run test:extension:firefox:coverage` executa a mesma suíte com thresholds de **100%** para linhas, branches e funções nos **12 scripts** do recorte (`background.js`, `content.js`, `content-docs.js`, `content-pdf.js`, `content-youtube.js`, `course-catalog.js`, `demo.js`, `library.js`, `options.js`, `player.js`, `popup.js` e `lib/store.js`). O resultado atual é **100% em linhas, branches e funções** nos 12 scripts.
-- `npm run test:extension:chromium:coverage` executa **317 testes** em 23 suítes e mede **100% em linhas, branches e funções** nos 13 scripts da variante Chromium, incluindo `compat.js` e `course-catalog.js`.
-- O runner nativo do Node mede linhas, branches e funções; ele **não publica statement coverage** — statements são **não expostos**, não 100%. A cobertura cobre os contratos com APIs simuladas e não substitui um smoke test no Firefox real.
+- `npm run test:firefox` executa **414 testes** em 24 suítes; `npm run test:chromium` executa **418 testes** em 25 suítes (as suítes compartilhadas em `firefox/tests/` são reutilizadas via `SOAA_EXTENSION_ROOT` e wrappers em `chromium-edge/tests/`).
+- Cobertura focada do recorte do leitor/popup (164/164 pass): `popup.js` 100% em linhas, branches e funções; `pdf-exam.js`, `pdf-exam-ui.js`, `pdf-ink.js`, `pdf-pages.js` e `pdf-tool-settings.js` 100% nas três métricas; `content-pdf.js` 100% linhas/branches e 80% funções (lacuna pré-existente); `pdf-reader.js` 51,79% linhas / 48,75% branches / 40% funções no conjunto jsdom (os módulos `pdf-recent/shelf/media/notebook` não são carregados por esses testes). O runner nativo do Node **não publica statements** — statements são **não medidos**, não 100%.
+- Validação real: sondas no Firefox **162.0.2 headless** com perfil temporário novo e XPI temporário confirmaram o botão na `nav-bar` (`default_area: "navbar"`), ícone `icon-48.png`, popup em `moz-extension://`, pdf.js/worker com HTTP 200, renderização de PDF sintético de 2 páginas, leitura na página 2 enfileirada offline, histórico local, cópia no IndexedDB, retomada na página 2 após recarregar e Modo prova iniciar/pausar/retomar/finalizar. Também confirmaram que um perfil que já teve a extensão com o mesmo ID mantém o botão em `unified-extensions-area`; nesse caso, fixe-o manualmente. O fluxo visual não-headless e com o SOAA Desktop pareado continua pendente.
 
-As suítes compartilhadas em `tests/` são reutilizadas pela variante Chromium via `SOAA_EXTENSION_ROOT` e wrappers em `chromium-edge/tests/`.
+As suítes do leitor no Firefox mantêm paridade com o Chromium/Edge, mas cada variante mantém sua cópia independente dos testes `pdf-*`, do leitor e do manifesto.

@@ -8,6 +8,8 @@
       /application\/pdf|\.pdf(?:$|[?#])/i.test(`${item.type || ""} ${item.data || ""} ${item.src || ""}`));
     return /\.pdf$/i.test(url.pathname) || /\.pdf(?:$|[?#])/i.test(url.searchParams.get("file") || "") || embedded;
   };
+  // A janela do leitor nativo não expõe a página exibida no PDF local.
+  if (location.protocol === "file:" && /\.pdf$/i.test(location.pathname)) return;
   if (!looksLikePdf()) return;
   globalThis.__soaaPdfTrackerLoaded = true;
 

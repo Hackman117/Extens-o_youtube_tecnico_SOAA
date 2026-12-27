@@ -184,7 +184,11 @@ async function loadRecentContext() {
       const button = document.createElement("button");
       button.className = "ghost";
       button.textContent = "Retomar";
-      button.addEventListener("click", () => browser.tabs.create({ url: item.url }));
+      button.addEventListener("click", async () => {
+        const url = /^file:/i.test(item.url) ? "pdf-reader.html#recent" : item.url;
+        try { await browser.tabs.create({url}); }
+        catch { setStatus("Não foi possível abrir o material. Reabra a extensão.", "error"); }
+      });
       card.append(label, button);
       host.append(card);
     }
@@ -322,8 +326,13 @@ async function setupStudyPanel() {
   let metadata = null;
 
   if (tab?.id) {
-    let pdfMetadata = await browser.tabs.sendMessage(tab.id, { type: "soaa:pdf:metadata" }).catch(() => null);
-    if (!pdfMetadata?.isPdf && /\.pdf(?:$|[?#])/i.test(tab.url || "")) {
+    const localPdf = /^file:.*\.pdf(?:$|[?#])/i.test(tab.url || "");
+    if (localPdf) {
+      document.getElementById("enable-current-site").textContent = "Acompanhar PDF no leitor SOAA";
+      document.getElementById("page-kind").textContent = "PDF local · o leitor do navegador não informa a página.";
+    }
+    let pdfMetadata = localPdf ? null : await browser.tabs.sendMessage(tab.id, { type: "soaa:pdf:metadata" }).catch(() => null);
+    if (!localPdf && !pdfMetadata?.isPdf && /\.pdf(?:$|[?#])/i.test(tab.url || "")) {
       try {
         await browser.scripting.executeScript({ target: { tabId: tab.id }, files: ["content-pdf.js"] });
         pdfMetadata = await browser.tabs.sendMessage(tab.id, { type: "soaa:pdf:metadata" }).catch(() => null);
@@ -361,21 +370,29 @@ async function setupStudyPanel() {
     document.getElementById("reading-progress-bar").style.width = `${percent}%`;
     document.getElementById("reading-position").textContent = `${percent}% da página · ${position.toLocaleString("pt-BR")} px${metadata.heading ? ` · ${metadata.heading}` : ""}`;
     document.getElementById("resume-reading").addEventListener("click", async () => {
-      if (metadata.isPdf) {
-        await browser.tabs.sendMessage(tab.id, { type: "soaa:pdf:seek", pageNumber: Number(metadata.currentPage || metadata.pageNumber) || 1 });
-        window.close();
-        return;
+      try {
+        if (metadata.isPdf) {
+          await browser.tabs.sendMessage(tab.id, { type: "soaa:pdf:seek", pageNumber: Number(metadata.currentPage || metadata.pageNumber) || 1 });
+          window.close();
+          return;
+        }
+        const result = await browser.runtime.sendMessage({ type: "soaa:docs:get-bookmark", url: metadata.url });
+        if (result?.scrollY > 0) await browser.tabs.sendMessage(tab.id, { type: "soaa:docs:scroll-to", scrollY: result.scrollY });
+        else setStatus("Ainda não há posição salva para esta página.", "error");
+      } catch {
+        setStatus("Serviço indisponível. Reabra a extensão e tente novamente.", "error");
       }
-      const result = await browser.runtime.sendMessage({ type: "soaa:docs:get-bookmark", url: metadata.url });
-      if (result?.scrollY > 0) await browser.tabs.sendMessage(tab.id, { type: "soaa:docs:scroll-to", scrollY: result.scrollY });
-      else setStatus("Ainda não há posição salva para esta página.", "error");
     });
     document.getElementById("save-reading").addEventListener("click", async () => {
-      const result = await browser.runtime.sendMessage({ type: "soaa:study:bookmark", payload: {
-        url: metadata.url, title: metadata.title || tab.title || "", text: "", scrollY: position,
-        heading: metadata.heading || "", subjectId: subjectSelect.value ? Number(subjectSelect.value) : null
-      } });
-      setStatus(result?.queued ? "Posição guardada localmente para sincronizar." : "Posição de leitura salva no SOAA.", "ok");
+      try {
+        const result = await browser.runtime.sendMessage({ type: "soaa:study:bookmark", payload: {
+          url: metadata.url, title: metadata.title || tab.title || "", text: "", scrollY: position,
+          heading: metadata.heading || "", subjectId: subjectSelect.value ? Number(subjectSelect.value) : null
+        } });
+        setStatus(result?.queued ? "Posição guardada localmente para sincronizar." : "Posição de leitura salva no SOAA.", "ok");
+      } catch {
+        setStatus("Serviço indisponível. Reabra a extensão e tente novamente.", "error");
+      }
     });
   }
   try {
@@ -422,7 +439,9 @@ async function setupStudyPanel() {
     const target = metadata?.url || tab?.url;
     if (!target) { setStatus("Abra primeiro um material para vincular a anotação.", "error"); return; }
     const isPdf = Boolean(metadata?.isPdf);
-    const result = await browser.runtime.sendMessage({ type: isPdf ? "soaa:study:pdf-note" : "soaa:study:note", payload: {
+    let result;
+    try {
+      result = await browser.runtime.sendMessage({ type: isPdf ? "soaa:study:pdf-note" : "soaa:study:note", payload: {
       url: target, title: metadata?.title || tab.title || "", note: text,
       pdfId: metadata?.pdfId ?? null, sourceUrl: metadata?.sourceUrl ?? null, pageNumber: page.value ? Number(page.value) : metadata?.pageNumber ?? null, stopReason: stopReason.value.trim(),
       scrollY: metadata?.scrollY ?? 0, subjectId: subjectSelect?.value ? Number(subjectSelect.value) : null,
@@ -430,6 +449,9 @@ async function setupStudyPanel() {
       roadmapNodeId: nodeSelect?.value ? Number(nodeSelect.value) : null,
       videoId: metadata?.videoId || null, playlistId: metadata?.playlistId || null
     } });
+    } catch {
+      return setStatus("Serviço indisponível. Sua nota continua no campo. Tente salvar novamente.", "error");
+    }
     note.value = "";
     page.value = "";
     stopReason.value = "";
@@ -512,12 +534,15 @@ function setupPopupTabs() {
 function startStudyPanel() {
   if (studyPanelStarted) return;
   studyPanelStarted = true;
-  setupStudyPanel();
+  setupStudyPanel().catch(() => {
+    studyPanelStarted = false;
+    setStatus("Painel indisponível. Reabra a extensão para tentar novamente.", "error");
+  });
 }
 window.addEventListener("soaa:extension-demo-mode", (event) => {
   document.querySelector("main").classList.toggle("demo-active", event.detail.enabled);
   if (event.detail.enabled) { stopConnectionMonitor(); setConnectionIndicator("demo"); }
-  else { startStudyPanel(); void init(); startConnectionMonitor(); }
+  else { startStudyPanel(); void init().catch(() => setStatus("Não foi possível iniciar o painel. Reabra a extensão.", "error")); startConnectionMonitor(); }
 });
 
 function setStatus(message, tone) {
@@ -544,6 +569,10 @@ async function scan(loadAll) {
   setStatus("Lendo a página…");
   try {
     const tab = await activeTab();
+    if (/^file:.*\.pdf(?:$|[?#])/i.test(tab?.url || "")) {
+      els.pageKind.textContent = "PDF local · abra no leitor SOAA";
+      return setStatus("Use Escolher PDF ou PDFs recentes no leitor SOAA.");
+    }
     if (!tab || !tab.id || !isYoutube(tab.url)) {
       els.pageKind.textContent = "Abra uma playlist ou um vídeo do YouTube.";
       setStatus("Esta aba não é do YouTube.", "error");
@@ -695,7 +724,11 @@ async function sendToApp() {
 }
 
 async function openPage(page) {
-  await browser.runtime.sendMessage({ type: "soaa:open-page", page });
+  try { await browser.runtime.sendMessage({ type: "soaa:open-page", page }); }
+  catch {
+    try { await browser.tabs.create({url:page}); }
+    catch { return setStatus("Não foi possível abrir a página da extensão.", "error"); }
+  }
   window.close();
 }
 
@@ -717,6 +750,7 @@ async function init() {
   els.send.addEventListener("click", () => void sendToApp());
   els.openLibrary.addEventListener("click", () => void openPage("library.html"));
   els.openPlayer.addEventListener("click", () => void openPage("player.html"));
+  document.getElementById("open-pdf-reader").addEventListener("click", () => browser.tabs.create({url:"pdf-reader.html"}).catch(() => setStatus("Reabra a extensão para abrir o leitor.", "error")));
   els.openOptions.addEventListener("click", () => void openPage("options.html"));
   document.getElementById("enable-current-site")?.addEventListener("click", async (event) => {
     const button = event.currentTarget;
@@ -725,6 +759,11 @@ async function init() {
       const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
       const url = new URL(tab.url);
       if (!["http:", "https:", "file:"].includes(url.protocol)) throw new Error("O navegador protege esta página e não permite injeção.");
+      if (url.protocol === "file:" && /\.pdf$/i.test(url.pathname)) {
+        await browser.tabs.create({ url: "pdf-reader.html#tab=" + tab.id });
+        window.close();
+        return;
+      }
       const origin = url.protocol === "file:" ? "file:///*" : `${url.origin}/*`;
       const granted = await browser.permissions.request({ origins: [origin] });
       if (!granted) throw new Error("A permissão do site não foi concedida.");
@@ -747,5 +786,5 @@ setupPopupTabs();
 void SOAAExtensionDemo.init().then((demoEnabled) => {
   document.querySelector("main").classList.toggle("demo-active", demoEnabled);
   if (demoEnabled) setConnectionIndicator("demo");
-  else { startStudyPanel(); void init(); startConnectionMonitor(); }
-});
+  else { startStudyPanel(); void init().catch(() => setStatus("Não foi possível iniciar o painel. Reabra a extensão.", "error")); startConnectionMonitor(); }
+}).catch(() => setStatus("Falha ao iniciar a extensão. Recarregue a extensão e tente novamente.", "error"));
