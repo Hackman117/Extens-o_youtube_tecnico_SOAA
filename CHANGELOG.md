@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## Retomada do PDF em outro perfil
+
+- A consulta do histórico usa POST autenticado para evitar a recusa por origem ausente no Chromium. A página retomada do SOAA é preservada ao reabrir pelo seletor.
+- Teste conjunto da ponte Rust com SQLite temporário e dois perfis isolados. No SOAA, defina SOAA_EXTENSION_REPO com o diretório desta extensão e execute `cargo test --manifest-path src-tauri/Cargo.toml --lib pdf_bridge_browser_roundtrip -- --ignored --nocapture` após instalar as dependências de QA.
+
 ## Leitor PDF · páginas extras, imagens e histórico
 
 - Folhas extras verdes com numeração por página original, papel pautado e quadriculado. Camada de imagens independente da tinta, exportação PNG e impressão da página atual.

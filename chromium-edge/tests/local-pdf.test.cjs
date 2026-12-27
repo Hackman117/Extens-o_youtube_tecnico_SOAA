@@ -31,7 +31,7 @@ test("o leitor só grava páginas exibidas, retoma pelo conteúdo e respeita o m
     return {getViewport:()=>({width:500,height:700}),render:()=>({promise:Promise.resolve()}),cleanup(){}};
   }})});
   vm.runInContext(read("pdf-ink.js"),dom.getInternalVMContext());
-  vm.runInContext(read("pdf-reader.js").replace(/^import .*$/m,""),dom.getInternalVMContext());
+  vm.runInContext(read("pdf-reader.js").replace(/^import .*$/gm,""),dom.getInternalVMContext());
   const open=()=>el("file").onchange({target:{files:[{name:"Livro.PDF",arrayBuffer:async()=>new Uint8Array([5,6]).buffer}]}});
   await open();
   assert.equal(sent.length,0);
@@ -70,7 +70,7 @@ test("o leitor SOAA captura rabiscos por página e salva a anotação sem enviar
   w.GlobalWorkerOptions={};
   w.getDocument=()=>({promise:Promise.resolve({numPages:3,destroy(){},getPage:async()=>({getViewport:()=>({width:500,height:700}),render:()=>({promise:Promise.resolve()}),cleanup(){}})})});
   vm.runInContext(read("pdf-ink.js"),dom.getInternalVMContext());
-  vm.runInContext(read("pdf-reader.js").replace(/^import .*$/m,""),dom.getInternalVMContext());
+  vm.runInContext(read("pdf-reader.js").replace(/^import .*$/gm,""),dom.getInternalVMContext());
   const open=()=>el("file").onchange({target:{files:[{name:"Livro de teste.pdf",arrayBuffer:async()=>new Uint8Array([5,6]).buffer}]}});
   await open();
   assert.equal(w.getComputedStyle(el("ink-overlay")).backgroundColor,"rgba(0, 0, 0, 0)","a camada de escrita deve ser transparente para não encobrir a página do PDF");

@@ -6,7 +6,7 @@
   const state=text=>{el("recent-state").textContent=text;};
   const key="pdfRecentV1";
   const copy=hash=>"book:"+hash;
-  let active, open, chosen, rows=[], stored=new Set(), request=0;
+  let active, open, chosen, restoring, rows=[], stored=new Set(), request=0;
   const valid=hash=>/^sha256:[0-9a-f]{64}$/.test(hash);
   async function track(book,number) {
     active=null;
@@ -23,7 +23,11 @@
       if (previous?.currentPage===row.currentPage) row.updatedAt=previous.updatedAt;
       else if (!book.saved && row.currentPage===1 && !previous) row.provisional=true;
       const others=(data[key]||[]).filter(r=>r.fileHash!==row.fileHash);
-      await browser.storage.local.set({[key]:[row,...others].slice(0,100)});
+      const patch = {[key]:[row,...others].slice(0,100)};
+      const resumed = restoring === row.fileHash;
+      if (resumed) patch[book.key] = source.page;
+      await browser.storage.local.set(patch);
+      if (resumed) book.saved = source.page;
     } catch { state("Falha ao atualizar o histórico local."); }
   }
   async function resume(row,file) {
@@ -34,7 +38,9 @@
       if (valid(row.fileHash) && hash!==row.fileHash) return state("Arquivo diferente. Selecione o mesmo PDF da leitura.");
       if (!valid(row.fileHash) && !confirm("Este registro antigo não possui identificador. Usar a página indicada neste arquivo?")) return;
       dialog.close();
-      await open(bytes,file.name || row.title,row.currentPage);
+      restoring=hash;
+      try { await open(bytes,file.name || row.title,row.currentPage); }
+      finally { restoring=undefined; }
     } catch { state("Não foi possível ler a cópia. Selecione o arquivo novamente."); }
   }
   function render() {
@@ -131,7 +137,7 @@
       el("keep-pdf").disabled=!active;
       if (!data.settings?.soaaToken) return state("Histórico local. Conecte o SOAA nas opções para consultar o aplicativo.");
       const response=await fetch("http://127.0.0.1:3333/api/extension/pdf/recent",{
-        headers:{Authorization:"Bearer "+data.settings.soaaToken},signal:AbortSignal.timeout(4000),redirect:"error",cache:"no-store"
+        method:"POST",headers:{Authorization:"Bearer "+data.settings.soaaToken},signal:AbortSignal.timeout(4000),redirect:"error",cache:"no-store"
       });
       if (!response.ok) throw Error();
       const remote=await response.json();
