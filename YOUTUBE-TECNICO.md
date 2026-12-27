@@ -10,27 +10,33 @@ O objetivo é conseguir abrir uma matéria, encontrar uma boa aula, estudar no c
 
 **Julho de 2026 — separar sessão e identidade.** D1 trata de perfis, contêineres e recuperação de abas. N1 e N2 descrevem o Nexo Curado, projeto anterior encontrado em Ex-Youtube-tecnico. Ele distingue a conta esperada do contêiner usado, permite escolha manual e separa a revisão em lote da sessão de uma aula por vez. Sua política menciona ausência de scripts de conteúdo. A extensão SOAA atual usa esses scripts para medir progresso e capturar trechos. Copiar integralmente aquela política descreveria o produto errado.
 
-## Tarboll e as contas satélites
+## Tarbol e contas satélites
 
-No estudo D2, a conta central aparece como “Tarbol”. Neste projeto usamos **Tarboll**. É a conta escolhida para reunir referências e revisar o que foi aprendido em áreas diferentes. O termo “conta cofre” descreve esse papel de curadoria. Não se destina a guardar senhas, tokens ou códigos de outras contas.
+O estudo D2 propõe centralizar a administração e distribuir o acesso para assistir. A **Tarbol** é a conta Google que exerce o papel de proprietária principal das Contas de Marca dos canais de estudo. As **satélites** recebem permissões de gestão nos canais selecionados para facilitar o uso cotidiano em diferentes telas. Esses nomes descrevem a organização do projeto.
 
-Uma **conta satélite** é uma conta dedicada a um campo amplo. A intenção é facilitar a escolha do que assistir e reduzir a mistura de temas nas inscrições e no histórico. Os resultados das recomendações podem variar. Comece com uma única conta e use áreas na biblioteca. Separe uma nova conta quando a mistura de interesses atrapalhar mais do que o trabalho de alternar sessões.
-
-| Papel | Exemplo de uso | O que levar para a revisão |
+| Elemento | Função | Exemplo |
 |---|---|---|
-| Satélite de software | Estudar Java e testes de integração | Aula, minuto da dúvida e exemplo de teste |
-| Satélite de infraestrutura | Acompanhar Linux, AWS e implantação | Guia consultado e etapa a reproduzir |
-| Satélite de eletrônica | Estudar sensores e circuitos | Esquema, página do manual e exercício |
-| Tarboll | Revisar um projeto que liga um sensor a uma API Java | Síntese das três fontes e próxima tarefa prática |
+| Tarbol | Administrar todos os canais vinculados e seus acessos | Alterar o nome de um canal ou revisar quem pode gerenciá-lo |
+| Canal temático | Organizar um interesse de estudo | Eletrônica, programação ou matemática |
+| Conta satélite | Dar acesso aos canais escolhidos nos aparelhos de uso diário | Entrar no YouTube da Smart TV ou do celular |
+| Extensão e SOAA | Registrar e organizar o estudo feito no navegador conectado | Salvar a dúvida de uma aula na matéria de Eletrônica |
 
-### Como usar na prática
+### O que a Tarbol pode modificar
 
-1. Escolha a conta temática no YouTube e confira o canal ativo. Uma conta Google pode ter vários canais. Um canal diferente não equivale a outro login.
-2. Na extensão, registre a matéria e o vínculo da aula. O silo é um rótulo de organização. Um contêiner do Firefox ou um perfil do Chromium separa sessões de navegação, mas seu nome não comprova a identidade conectada.
-3. Durante o estudo, registre pontos de retomada e notas no SOAA. Ao final, escolha os links e as dúvidas úteis para uma revisão conjunta.
-4. Na sessão Tarboll, reúna manualmente as referências selecionadas. Se usar uma IA para sintetizar, forneça apenas o material que pretende compartilhar. Registre a conclusão e o próximo exercício no SOAA.
+A Tarbol pode administrar cada canal sob sua titularidade. Se ela alterar o nome do canal de Eletrônica, a satélite que acessar esse mesmo canal verá o nome atualizado. O canal de Programação permanece como estava. A gestão central não permite mudar senhas, e-mails ou demais configurações pessoais das contas Google satélites.
 
-Tarboll não recebe acesso automático aos históricos, playlists privadas ou credenciais das satélites. O SOAA mantém o registro de estudo local. A extensão não cria contas, não transfere inscrições e não exige Tarboll para funcionar.
+### Como distribuir o acesso
+
+1. Na Tarbol, identifique os canais que cada satélite precisa acessar. O exemplo do estudo usa três satélites, mas a quantidade é uma escolha de organização.
+2. Conceda a cada satélite as permissões necessárias no canal correspondente. O papel de gestor pode permitir edições além da visualização. Confira as permissões antes de conceder acesso.
+3. Na Smart TV ou no celular, entre com a satélite e confira qual canal está ativo. Uma satélite pode acessar mais de um canal, e o mesmo canal pode ser usado em mais de um aparelho.
+4. Ao deixar de usar um aparelho, encerre a sessão nele. Se uma satélite deixar de precisar de um canal, revise o acesso pela Tarbol.
+
+### Onde entra o SOAA
+
+A gestão das contas ocorre no YouTube. O pareamento da extensão com o SOAA é independente. Para estudar no computador após assistir na TV, abra a aula no navegador e confira a posição antes de registrar uma nota. Não presuma que o SOAA recebeu um checkpoint da TV. Um rótulo de silo ou contêiner também não comprova qual canal está ativo.
+
+Consulte a ajuda do YouTube sobre [gestão de canais e Contas de Marca](https://support.google.com/youtube/answer/4642409?hl=pt-BR) e [login na Smart TV](https://support.google.com/youtube/answer/3015415?hl=pt-BR).
 
 ## Como organizar a biblioteca
 

@@ -41,8 +41,8 @@ Leia este arquivo e `BACKLOG.md` antes de qualquer tarefa nesta pasta. Para alte
 - Preserve alterações preexistentes; nunca use reset/clean para resolver conflito.
 - Explique resultados em português claro, incluindo testes executados, falhas, cobertura e validação manual ainda pendente.
 
-### Tarboll e contas satélites
+### Tarbol e contas satélites
 
-- Trate Tarboll como papel opcional de revisão e as satélites como contextos temáticos escolhidos pelo usuário. Não codifique nomes, endereços, IDs de conta ou uma hierarquia fixa.
-- Mantenha o fluxo completo disponível com uma conta. Ao trocar de contexto, preserve a origem da nota. Não transfira histórico, credenciais ou playlists privadas entre contas.
-- Teste uma revisão com duas satélites e uma conta central. Apenas referências explicitamente selecionadas devem entrar em qualquer futuro fluxo de compartilhamento. Cancelar deve preservar o material original.
+- Use Tarbol para a conta proprietária principal das Contas de Marca vinculadas. Descreva as satélites como contas com acesso delegado para facilitar o uso em Smart TVs, celulares e outros dispositivos.
+- Diferencie conta, canal temático, aparelho e silo local. Não deduza um deles pelo nome do outro. A gestão de canais não dá controle sobre as contas Google pessoais.
+- Preserve o uso com uma única conta. Não automatize troca de identidade nem atribua ao SOAA progresso da TV ou do celular sem uma fonte de dados verificada.

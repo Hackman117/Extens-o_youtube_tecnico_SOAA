@@ -6,11 +6,20 @@
 
 **Volte ao minuto em que parou, com a dúvida que deixou anotada.**
 
-[SOAA Academic Center](https://github.com/Hackman117/SOAA-Sistema_Operacional_de_Autodidatismo_Avan-ado.) · [Painel](#painel) · [Instalação](#instalação) · [Contas satélites](#tarboll-e-contas-satélites) · [Testes](#testes)
+[SOAA Academic Center](https://github.com/Hackman117/SOAA-Sistema_Operacional_de_Autodidatismo_Avan-ado.) · [Painel](#painel) · [Instalação](#instalação) · [Contas satélites](#tarbol-e-contas-satélites) · [Testes](#testes)
 
 Firefox 140+ · Chrome e Edge · Manifest V3 · GPL-3.0-only
 
 </div>
+
+## Dois repositórios, um fluxo de estudo
+
+| Projeto | Responsabilidade |
+|---|---|
+| [YouTube Técnico](https://github.com/Hackman117/Extens-o_youtube_tecnico_SOAA) | A extensão acompanha a aula no navegador, registra a posição e permite anotar dúvidas. |
+| [SOAA Academic Center — repositório do aplicativo](https://github.com/Hackman117/SOAA-Sistema_Operacional_de_Autodidatismo_Avan-ado.) | O aplicativo desktop organiza cursos e matérias, mantém o planejamento e salva o progresso no computador. |
+
+Os projetos estão em **repositórios separados** e trabalham juntos por uma conexão local autenticada. Para salvar uma anotação da extensão no banco do SOAA, abra o aplicativo e [conecte a extensão](#conectar-ao-soaa).
 
 ## Por que usar com o SOAA?
 
@@ -61,15 +70,19 @@ Esta primeira publicação contém a documentação e as ilustrações. Para car
 
 Para conhecer o fluxo sem conectar o aplicativo, ative o **Modo demo** no popup. As anotações de demonstração ficam separadas dos registros reais.
 
-## Tarboll e contas satélites
+## Tarbol e contas satélites
 
-Uma **conta satélite** é uma conta que você reserva para uma área de estudo. Por exemplo, os canais de circuitos ficam em Eletrônica e as aulas de programação em Software. Essa divisão facilita a escolha de fontes sem exigir uma conta para cada disciplina.
+**A Tarbol administra os canais. As contas satélites facilitam assistir às aulas na Smart TV, no celular e em outros dispositivos.**
 
-**Tarboll** é o nome dado à conta central de revisão. Ao estudar um sensor conectado a uma API, você pode reunir ali o vídeo de eletrônica e a aula de Java que escolheu nas satélites. No SOAA, registre a tarefa de integrar as duas partes.
+No modelo do YouTube Técnico, a **Tarbol** é a conta central, proprietária principal das Contas de Marca vinculadas aos canais de estudo. Por ela, você pode selecionar qualquer um desses canais, alterar suas configurações e definir quem tem acesso. Cada alteração vale para o canal escolhido.
 
-A seleção é manual. Tarboll não recebe automaticamente históricos, senhas ou playlists privadas. O nome do silo na extensão é um rótulo local. Confira o canal conectado no YouTube ao mudar de sessão. **Uma conta basta para usar a extensão.**
+As **satélites** são contas Google que recebem acesso aos canais necessários. Assim, você pode usar uma satélite no app do YouTube da TV ou do celular sem precisar conectar a Tarbol em cada aparelho.
 
-[Veja o exemplo completo de Tarboll e das satélites](YOUTUBE-TECNICO.md#tarboll-e-as-contas-satélites).
+**Exemplo.** No computador, você usa a Tarbol para organizar os canais de Eletrônica e Programação. Na TV, entra com uma satélite que tem acesso a Eletrônica e escolhe esse canal para assistir à aula. No celular, pode usar a mesma satélite. A área de estudo pertence ao canal. A satélite é a conta que dá acesso a ele.
+
+Essa organização é opcional. A extensão funciona no navegador do computador e não registra automaticamente no SOAA o que você assistiu nos aplicativos da TV ou do celular.
+
+[Entenda a gestão de canais e os limites de acesso](YOUTUBE-TECNICO.md#tarbol-e-contas-satélites).
 
 ## Privacidade e funcionamento offline
 
