@@ -1103,10 +1103,18 @@ describe(`popup da extensão ${path.basename(root).includes("chromium") ? "Chrom
 
     const options = createPopup({ tabMessages: { "soaa:pdf:metadata": null, "soaa:study:metadata": videoMetadata, "soaa:scan": { ok: true, payload: videoPayload } }, api: studyApi });
     await settle();
-    el("open-options").click();
+    assert.equal(el("login-soaa").textContent.trim(), "Login / conectar ao SOAA");
+    el("login-soaa").click();
     await settle();
     assert.equal(options.runtimeCalls.some((message) => message.page === "options.html"), true);
     assert.equal(options.window.__closed, true);
+
+    const optionsAgain = createPopup({ tabMessages: { "soaa:pdf:metadata": null, "soaa:study:metadata": videoMetadata, "soaa:scan": { ok: true, payload: videoPayload } }, api: studyApi });
+    await settle();
+    el("open-options").click();
+    await settle();
+    assert.equal(optionsAgain.runtimeCalls.some((message) => message.page === "options.html"), true);
+    assert.equal(optionsAgain.window.__closed, true);
   });
 
   it("mostra falha da página quando o scan responde com erro ou resposta vazia", async () => {

@@ -10,7 +10,9 @@ const root = process.env.SOAA_EXTENSION_ROOT || path.join(__dirname, "..");
 const scriptPath = path.join(root, "content-youtube.js");
 let harness;
 
-function loadScript({ href = "https://www.youtube.com/watch?v=video-1&list=playlist-1", video = makeVideo(), messageError = false, elements = {} } = {}) {
+function loadScript(options = {}) {
+  const { href = "https://www.youtube.com/watch?v=video-1&list=playlist-1", video = makeVideo(), messageError = false, syncMessageError = null, runtimeRemovalError = null, elements = {}, timerIdStart = 1 } = options;
+  const hasMessageResult = Object.prototype.hasOwnProperty.call(options, "messageResult");
   let clock = 0;
   let listener;
   const messages = [];
@@ -18,7 +20,7 @@ function loadScript({ href = "https://www.youtube.com/watch?v=video-1&list=playl
   const documentListeners = new Map();
   const windowListeners = new Map();
   const pendingFrames = new Map();
-  let nextId = 1;
+  let nextId = timerIdStart;
   let selectedVideo = video;
   let observed = null;
   let observeOptions = null;
@@ -33,12 +35,14 @@ function loadScript({ href = "https://www.youtube.com/watch?v=video-1&list=playl
     title: "Cálculo I - YouTube",
     body,
     querySelector: (selector) => Object.prototype.hasOwnProperty.call(elements, selector) ? elements[selector] : selectedVideo,
-    addEventListener: (type, callback) => documentListeners.set(type, callback)
+    addEventListener: (type, callback) => documentListeners.set(type, callback),
+    removeEventListener: (type) => documentListeners.delete(type)
   };
   const window = {
     setInterval(callback, delay) { const id = nextId++; intervals.set(id, { callback, delay }); return id; },
     clearInterval(id) { intervals.delete(id); },
-    addEventListener: (type, callback) => windowListeners.set(type, callback)
+    addEventListener: (type, callback) => windowListeners.set(type, callback),
+    removeEventListener: (type) => windowListeners.delete(type)
   };
   class FakeDate extends Date { static now() { return clock; } }
   class FakeMutationObserver {
@@ -48,10 +52,12 @@ function loadScript({ href = "https://www.youtube.com/watch?v=video-1&list=playl
   }
   const browser = {
     runtime: {
-      onMessage: { addListener(callback) { listener = callback; } },
+      onMessage: { addListener(callback) { listener = callback; }, removeListener(callback) { if (runtimeRemovalError) throw runtimeRemovalError; if (listener === callback) listener = null; } },
       sendMessage(message) {
         messages.push(message);
-        return messageError ? Promise.reject(new Error("SOAA offline")) : Promise.resolve({ ok: true });
+        if (syncMessageError) throw syncMessageError;
+        if (hasMessageResult) return options.messageResult;
+        return messageError ? Promise.reject(messageError === true ? new Error("SOAA offline") : messageError) : Promise.resolve({ ok: true });
       }
     }
   };
@@ -81,13 +87,14 @@ function loadScript({ href = "https://www.youtube.com/watch?v=video-1&list=playl
     listener: (message, sender) => {
       let responded = false;
       let response;
-      const returned = listener(message, sender, (value) => { responded = true; response = value; });
+      const returned = listener?.(message, sender, (value) => { responded = true; response = value; });
       if (returned && typeof returned.then === "function") {
         throw new Error("content-youtube.js não deve depender de Promise retornada no onMessage");
       }
       if (responded) return Promise.resolve(response);
       return returned;
     },
+    getListener: () => listener,
     messages, mutate: () => mutationCallback?.(), observeOptions: () => observeOptions, observed: () => observed,
     pendingFrames, setClock: (value) => { clock = value; }, setHref: (value) => { sandbox.location.href = value; },
     setVideo: (value) => { selectedVideo = value; }, windowListeners
@@ -181,6 +188,79 @@ describe("content script YouTube da extensão Firefox", () => {
     video.fire("pause");
     assert.equal(runtime.messages.length, 5);
     assert.equal(runtime.messages[4].payload.completed, true);
+  });
+
+  it("encerra o rastreamento sem erro visível quando a extensão foi recarregada", () => {
+    const runtime = loadScript({ syncMessageError: new Error("Extension context invalidated.") });
+    const tick = [...runtime.intervals.values()][0].callback;
+    const syncPage = runtime.documentListeners.get("yt-navigate-finish");
+    const onPageHide = runtime.windowListeners.get("pagehide");
+    const onRuntimeMessage = runtime.getListener();
+    runtime.setClock(10_000);
+    runtime.mutate();
+    assert.equal(runtime.pendingFrames.size, 1);
+
+    assert.doesNotThrow(() => tick());
+    assert.equal(runtime.intervals.size, 0);
+    assert.equal(runtime.pendingFrames.size, 0);
+    runtime.mutate();
+    assert.equal(runtime.pendingFrames.size, 0);
+    assert.equal(runtime.documentListeners.has("yt-navigate-finish"), false);
+    assert.equal(runtime.windowListeners.has("pagehide"), false);
+    assert.equal(runtime.disconnectCount(), 2);
+    assert.doesNotThrow(() => tick());
+    assert.doesNotThrow(() => syncPage());
+    assert.doesNotThrow(() => onPageHide());
+    assert.equal(onRuntimeMessage({ type: "soaa:study:metadata" }), undefined);
+    assert.equal(runtime.listener({ type: "soaa:study:metadata" }), undefined);
+  });
+
+  it("encerra o rastreamento quando a invalidação chega como rejeição assíncrona", async () => {
+    const video = makeVideo();
+    const runtime = loadScript({ video, messageError: new Error("Extension context invalidated.") });
+
+    assert.doesNotThrow(() => video.fire("pause"));
+    assert.doesNotThrow(() => video.fire("pause"));
+    await Promise.resolve();
+    assert.equal(runtime.intervals.size, 0);
+    assert.equal(runtime.documentListeners.has("yt-navigate-finish"), false);
+    assert.equal(runtime.windowListeners.has("pagehide"), false);
+  });
+
+  it("reconhece invalidação assíncrona quando a bridge rejeita com texto", async () => {
+    const runtime = loadScript({ messageError: "Extension context invalidated." });
+    runtime.setClock(10_000);
+    [...runtime.intervals.values()][0].callback();
+    await Promise.resolve();
+    assert.equal(runtime.intervals.size, 0);
+  });
+
+  it("tolera uma ponte síncrona sem Promise retornada", () => {
+    const runtime = loadScript({ messageResult: {} });
+    runtime.setClock(10_000);
+    assert.doesNotThrow(() => [...runtime.intervals.values()][0].callback());
+    assert.equal(runtime.intervals.size, 1);
+    assert.equal(runtime.messages.length, 1);
+  });
+
+  it("limpa um timer cujo identificador válido é zero após a invalidação", () => {
+    const runtime = loadScript({ timerIdStart: 0, syncMessageError: new Error("Extension context invalidated.") });
+    runtime.setClock(10_000);
+    const tick = [...runtime.intervals.values()][0].callback;
+    assert.doesNotThrow(() => tick());
+    assert.equal(runtime.intervals.size, 0);
+  });
+
+  it("conclui a limpeza mesmo se o navegador rejeitar a remoção do listener", () => {
+    const runtime = loadScript({
+      syncMessageError: new Error("Extension context invalidated."),
+      runtimeRemovalError: new Error("Invalidated event page")
+    });
+    runtime.setClock(10_000);
+    assert.doesNotThrow(() => [...runtime.intervals.values()][0].callback());
+    assert.equal(runtime.intervals.size, 0);
+    assert.equal(runtime.windowListeners.has("pagehide"), false);
+    assert.equal(runtime.documentListeners.has("yt-navigate-finish"), false);
   });
 
   it("ignora páginas sem vídeo, vídeos sem ID e navegação para fora do player", () => {

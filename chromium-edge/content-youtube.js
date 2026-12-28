@@ -6,8 +6,9 @@
   let intervalId = 0;
   let frameId = 0;
   let observedRoot = null;
+  let contextInvalidated = false;
   const observer = new MutationObserver(() => {
-    if (frameId) return;
+    if (contextInvalidated || frameId) return;
     frameId = requestAnimationFrame(() => {
       frameId = 0;
       attach();
@@ -15,6 +16,36 @@
   });
 
   const isWatchPage = () => location.pathname === "/watch" || /^\/live\//.test(location.pathname);
+
+  function stopTrackingAfterInvalidation() {
+    if (contextInvalidated) return;
+    contextInvalidated = true;
+    observer.disconnect();
+    observedRoot = null;
+    if (frameId) cancelAnimationFrame(frameId);
+    frameId = 0;
+    clearInterval(intervalId);
+    intervalId = 0;
+    detach();
+    document.removeEventListener("yt-navigate-finish", syncPage);
+    window.removeEventListener("pagehide", onPageHide);
+    try { browser.runtime.onMessage.removeListener(onRuntimeMessage); } catch { /* o contexto já pode ter sido invalidado */ }
+  }
+
+  function handleMessageError(error) {
+    if (/extension context invalidated/i.test(String(error?.message || error))) stopTrackingAfterInvalidation();
+  }
+
+  function sendRuntimeMessage(message) {
+    try {
+      const result = browser.runtime.sendMessage(message);
+      if (result && typeof result.catch === "function") result.catch(handleMessageError);
+      return true;
+    } catch (error) {
+      handleMessageError(error);
+      return false;
+    }
+  }
 
   function playlistCounter() {
     const panel = document.querySelector("ytd-playlist-panel-renderer");
@@ -47,18 +78,19 @@
   }
 
   function send(force = false) {
+    if (contextInvalidated) return;
     if (!video || (!force && video.paused) || !isWatchPage()) return;
     const now = Date.now();
     if (!force && now - lastSentAt < 9_500) return;
     lastSentAt = now;
     const data = metadata();
     if (!data.videoId || (!data.currentTime && !data.duration) || document.querySelector("#movie_player")?.classList?.contains("ad-showing")) return;
-    browser.runtime.sendMessage({ type: "soaa:study:progress", payload: {
+    sendRuntimeMessage({ type: "soaa:study:progress", payload: {
       urlVideo: data.url, videoId: data.videoId, playlistId: data.playlistId,
       ...(data.index ? { index: data.index, total: data.total, playlistTitle: data.playlistTitle } : {}),
       title: data.title, timestampCurrentSeconds: data.currentTime,
       durationSeconds: data.duration, completed: data.duration > 0 && data.currentTime / data.duration >= 0.95
-    } }).catch(() => {});
+    } });
   }
 
   function detach() {
@@ -72,7 +104,7 @@
   function onPlay() { lastSentAt = 0; }
 
   function attach() {
-    if (!isWatchPage()) return;
+    if (contextInvalidated || !isWatchPage()) return;
     const next = document.querySelector("#movie_player video.html5-main-video") || document.querySelector("ytd-player video");
     if (!next || next === video) return;
     detach();
@@ -82,6 +114,7 @@
   }
 
   function syncPage() {
+    if (contextInvalidated) return;
     if (!isWatchPage()) {
       observer.disconnect();
       observedRoot = null;
@@ -103,7 +136,8 @@
     if (!intervalId) intervalId = window.setInterval(() => { attach(); send(); }, 1_000);
   }
 
-  browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  function onRuntimeMessage(message, _sender, sendResponse) {
+    if (contextInvalidated) return undefined;
     if (message?.type === "soaa:study:checkpoint" && video && isWatchPage()) {
       send(true);
       sendResponse({ ok: true });
@@ -119,20 +153,23 @@
       return false;
     }
     return undefined;
-  });
+  }
+  browser.runtime.onMessage.addListener(onRuntimeMessage);
 
   document.addEventListener("yt-navigate-finish", syncPage);
-  window.addEventListener("pagehide", () => {
+  function onPageHide() {
+    if (contextInvalidated) return;
     if (!video || !isWatchPage() || document.querySelector("#movie_player")?.classList?.contains("ad-showing")) return;
     const data = metadata();
     if (!data.videoId || (!data.currentTime && !data.duration)) return;
-    browser.runtime.sendMessage({ type: "soaa:study:progress", payload: {
+    sendRuntimeMessage({ type: "soaa:study:progress", payload: {
       urlVideo: data.url, videoId: data.videoId, playlistId: data.playlistId, title: data.title,
       ...(data.index ? { index: data.index, total: data.total, playlistTitle: data.playlistTitle } : {}),
       timestampCurrentSeconds: data.currentTime, durationSeconds: data.duration, completed: false
-    } }).catch(() => {});
+    } });
     syncPage();
-  });
+  }
+  window.addEventListener("pagehide", onPageHide);
 
   syncPage();
 })();

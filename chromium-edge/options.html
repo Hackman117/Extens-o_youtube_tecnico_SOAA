@@ -22,11 +22,15 @@
 
     <main>
       <section class="card">
-        <h2>Conexão autenticada com o SOAA</h2>
-        <label class="field">Código temporário copiado em Configurações do SOAA
+        <h2>Pareamento com o SOAA Desktop</h2>
+        <label class="field">Código de pareamento copiado em Configurações → Extensão no SOAA
           <input id="soaa-token" type="password" autocomplete="off" spellcheck="false" placeholder="Cole o código desta execução do aplicativo" />
         </label>
-        <p class="muted small">O código é renovado quando o SOAA reinicia. Dados só são enviados ao servidor local em 127.0.0.1.</p>
+        <div class="row">
+          <button id="soaa-test-connection" class="primary" type="button">Conectar ao SOAA Desktop</button>
+        </div>
+        <p id="soaa-connection-status" class="status" role="status" aria-live="polite">Este é o login local do SOAA: cole o código do aplicativo e clique em Conectar. Ele é separado do login Google.</p>
+        <p class="muted small">Depois do pareamento, o SOAA mantém o código no cofre do sistema e a extensão reconecta automaticamente, inclusive após reiniciar os aplicativos. A fila local é reenviada quando a conexão volta. Dados só são enviados a 127.0.0.1.</p>
       </section>
       <section class="card">
         <h2>Captura e trilha</h2>
@@ -55,7 +59,7 @@
       </section>
 
       <section class="card">
-        <h2>Conta Google (OAuth)</h2>
+        <h2>Conta Google (OAuth — separado do SOAA)</h2>
         <label class="field">Client ID OAuth (Google Cloud → Credenciais)
           <input id="client-id" type="text" spellcheck="false" placeholder="1234567890-abc.apps.googleusercontent.com" />
         </label>

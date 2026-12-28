@@ -32,7 +32,7 @@ function loadBackground({ state: initialState = {}, responses = [], fetchError =
   const tabStatusQueue = Array.isArray(tabStatus) ? [...tabStatus] : null;
   const tabMessages = [];
   let fetchFailure = fetchError;
-  const runtime = { onMessage: eventSlot(), onInstalled: eventSlot(), getURL: (path) => `moz-extension://soaa/${path}` };
+  const runtime = { onMessage: eventSlot(), onInstalled: eventSlot(), onStartup: eventSlot(), getURL: (path) => `moz-extension://soaa/${path}` };
   const alarmEvent = eventSlot();
   const menuClick = eventSlot();
   const commandEvent = eventSlot();
@@ -1035,4 +1035,59 @@ it("registra falhas de envio, reenvio da fila e retomada de documento", async ()
   const saved = await send(bookmarkOk, { type: "soaa:docs:get-bookmark", url: "https://docs.example/a" });
   assert.equal(saved.scrollY, 42);
   assert.ok(bookmarkOk.state.soaaCommStatus.lastOkAt > 0);
+});
+
+it("reconecta automaticamente no início do Firefox, registra contato e drena a fila", async () => {
+  const runtime = loadBackground({
+    state: {
+      settings: { soaaToken: "pareado" },
+      studyRetryQueue: [{ endpoint: "http://127.0.0.1:3333/api/extension/quick-note", payload: { text: "pendente" } }]
+    },
+    responses: [{ ok: true, status: 200, data: { connected: true } }, { ok: true, status: 200, data: {} }]
+  });
+
+  await runtime.browser.runtime.onStartup.listeners[0]();
+
+  assert.equal(runtime.alarms.some((alarm) => alarm.name === "soaa-connection-heartbeat" && alarm.periodInMinutes === 1), true);
+  assert.equal(runtime.requests[0].url, "http://127.0.0.1:3333/api/extension/status");
+  assert.equal(runtime.requests[0].headers.Authorization, "Bearer pareado");
+  assert.deepEqual(Array.from(runtime.state.studyRetryQueue), []);
+  assert.ok(runtime.state.soaaCommStatus.lastOkAt > 0);
+});
+
+it("não tenta heartbeat em demo/sem pareamento e conserva fila após token inválido", async () => {
+  const demo = loadBackground({ state: { extensionDemoEnabled: true, settings: { soaaToken: "pareado" } } });
+  await demo.browser.runtime.onStartup.listeners[0]();
+  assert.equal(demo.requests.length, 0);
+  assert.equal(demo.alarms.some((alarm) => alarm.name === "soaa-connection-heartbeat"), true);
+
+  const missing = loadBackground({ state: {} });
+  await missing.browser.runtime.onStartup.listeners[0]();
+  assert.equal(missing.requests.length, 0);
+
+  const unauthorized = loadBackground({
+    state: { settings: { soaaToken: "vencido" }, studyRetryQueue: [{ endpoint: "http://127.0.0.1:3333/api/extension/quick-note", payload: { text: "não perder" } }] },
+    responses: [{ ok: false, status: 401, data: { error: "Token inválido" } }]
+  });
+  await unauthorized.browser.runtime.onStartup.listeners[0]();
+  assert.equal(unauthorized.state.studyRetryQueue.length, 1);
+  assert.equal(unauthorized.state.soaaCommLog[0].status, 401);
+});
+
+it("heartbeat periódico tenta de novo após falha e tolera fila local malformada", async () => {
+  const offline = loadBackground({ state: { settings: { soaaToken: "pareado" } }, fetchError: new Error("SOAA fechado") });
+  await offline.alarmEvent.listeners[0]({ name: "soaa-connection-heartbeat" });
+  assert.match(offline.state.soaaCommLog[0].message, /SOAA fechado/);
+
+  const corruptQueue = loadBackground({
+    state: { settings: { soaaToken: "pareado" }, studyRetryQueue: "inválida" },
+    responses: [{ ok: true, status: 200, data: {} }]
+  });
+  await corruptQueue.alarmEvent.listeners[0]({ name: "soaa-connection-heartbeat" });
+  assert.ok(corruptQueue.state.soaaCommStatus.lastOkAt > 0);
+  assert.equal(corruptQueue.state.studyRetryQueue, "inválida");
+
+  const startupOffline = loadBackground({ state: { settings: { soaaToken: "pareado" } }, fetchError: new Error("SOAA fechado") });
+  await assert.doesNotReject(startupOffline.browser.runtime.onStartup.listeners[0]());
+  assert.equal(startupOffline.alarms.some((alarm) => alarm.name === "soaa-connection-heartbeat"), true);
 });

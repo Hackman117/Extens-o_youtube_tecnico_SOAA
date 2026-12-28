@@ -119,6 +119,62 @@ describe("opções da extensão Firefox", () => {
     assert.equal(el("oauth-connect").disabled, false);
   });
 
+  it("testa o pareamento do SOAA separadamente do login Google e mostra o resultado", async () => {
+    const app = createOptions({
+      state: { settings: { soaaToken: "token-local" } },
+      messages: {
+        "soaa:oauth-status": { ok: true, status: { connected: false } },
+        "soaa:study:request": { ok: true, status: 200, data: { connected: true } }
+      }
+    });
+    await settle();
+    assert.equal(el("soaa-test-connection").textContent.trim(), "Conectar ao SOAA Desktop");
+    assert.match(el("soaa-connection-status").textContent, /Este é o login local do SOAA/);
+
+    el("soaa-test-connection").click();
+    assert.equal(el("soaa-test-connection").disabled, true);
+    await settle();
+
+    assert.equal(app.sent.some((message) => message.type === "soaa:study:request" && message.url.endsWith("/api/extension/status")), true);
+    assert.match(el("soaa-connection-status").textContent, /SOAA conectado/);
+    assert.match(el("oauth-status").textContent, /Não conectado/);
+  });
+
+  it("explica pareamento recusado e app indisponível no teste da conexão SOAA", async () => {
+    const unauthorized = createOptions({ messages: {
+      "soaa:oauth-status": { ok: true, status: { connected: false } },
+      "soaa:study:request": { ok: false, status: 401, data: { error: "Token inválido" } }
+    } });
+    await settle();
+    el("soaa-test-connection").click();
+    await settle();
+    assert.equal(el("soaa-connection-status").textContent, "Token inválido");
+    assert.equal(el("soaa-test-connection").disabled, false);
+
+    unauthorized.window.close();
+    dom = undefined;
+    createOptions({ messages: {
+      "soaa:oauth-status": { ok: true, status: { connected: false } },
+      "soaa:study:request": { ok: false, error: "SOAA indisponível" }
+    } });
+    await settle();
+    el("soaa-test-connection").click();
+    await settle();
+    assert.equal(el("soaa-connection-status").textContent, "SOAA indisponível");
+    assert.equal(el("soaa-connection-status").dataset.tone, "error");
+  });
+
+  it("orienta a renovar o código quando a ponte responde 401 sem detalhe", async () => {
+    createOptions({ messages: {
+      "soaa:oauth-status": { ok: true, status: { connected: false } },
+      "soaa:study:request": { ok: false, status: 401, data: {} }
+    } });
+    await settle();
+    el("soaa-test-connection").click();
+    await settle();
+    assert.match(el("soaa-connection-status").textContent, /Copie o código atual no SOAA Desktop/);
+  });
+
   it("exibe fallback de OAuth quando o backend responde sem mensagem de erro", async () => {
     createOptions({ messages: { "soaa:oauth-status": { ok: false } } });
     await settle();

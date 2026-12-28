@@ -838,6 +838,7 @@ async function init() {
   els.openPlayer.addEventListener("click", () => void openPage("player.html"));
   document.getElementById("open-pdf-reader").addEventListener("click", () => browser.tabs.create({url:"pdf-reader.html"}).catch(() => setStatus("Reabra a extensão para abrir o leitor.", "error")));
   els.openOptions.addEventListener("click", () => void openPage("options.html"));
+  document.getElementById("login-soaa").addEventListener("click", () => void openPage("options.html"));
   document.getElementById("enable-current-site")?.addEventListener("click", async (event) => {
     const button = event.currentTarget;
     button.disabled = true;

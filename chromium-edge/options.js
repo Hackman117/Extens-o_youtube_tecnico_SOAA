@@ -8,6 +8,8 @@ const els = {
   apiKey: document.getElementById("api-key"),
   clientId: document.getElementById("client-id"),
   soaaToken: document.getElementById("soaa-token"),
+  soaaTestConnection: document.getElementById("soaa-test-connection"),
+  soaaConnectionStatus: document.getElementById("soaa-connection-status"),
   redirectUri: document.getElementById("redirect-uri"),
   copyRedirect: document.getElementById("copy-redirect"),
   oauthConnect: document.getElementById("oauth-connect"),
@@ -44,6 +46,32 @@ async function persist() {
     soaaToken: els.soaaToken.value.trim()
   });
   setStatus("Configuração salva.", "ok");
+}
+
+async function testSoaaConnection() {
+  els.soaaTestConnection.disabled = true;
+  els.soaaConnectionStatus.textContent = "Testando o pareamento local com o SOAA…";
+  els.soaaConnectionStatus.dataset.tone = "info";
+  try {
+    await persist();
+    const response = await browser.runtime.sendMessage({
+      type: "soaa:study:request",
+      url: "http://127.0.0.1:3333/api/extension/status"
+    });
+    if (!response?.ok) {
+      const detail = response?.data?.error || response?.error;
+      throw new Error(detail || (response?.status === 401
+        ? "Código de pareamento recusado. Copie o código atual no SOAA Desktop."
+        : "SOAA Desktop indisponível. Abra o aplicativo e confira o código de pareamento."));
+    }
+    els.soaaConnectionStatus.textContent = "SOAA conectado. O pareamento local foi validado.";
+    els.soaaConnectionStatus.dataset.tone = "ok";
+  } catch (error) {
+    els.soaaConnectionStatus.textContent = String(error?.message || error);
+    els.soaaConnectionStatus.dataset.tone = "error";
+  } finally {
+    els.soaaTestConnection.disabled = false;
+  }
 }
 
 async function refreshOauth() {
@@ -148,6 +176,7 @@ async function init() {
   }
 
   els.copyRedirect.addEventListener("click", () => void copyRedirect());
+  els.soaaTestConnection.addEventListener("click", () => void testSoaaConnection());
   els.oauthConnect.addEventListener("click", () => void connect());
   els.oauthDisconnect.addEventListener("click", () => void disconnect());
   els.scanHistory.addEventListener("click", () => void importHistory());

@@ -246,7 +246,27 @@ async function flushStudyQueue(queue) {
     browser.alarms.create("soaa-study-retry", { when: Math.max(Date.now() + 1_000, nextAttempt) });
   }
 }
+
+async function heartbeatSoaa() {
+  const { settings = {}, extensionDemoEnabled = false } = await browser.storage.local.get(["settings", "extensionDemoEnabled"]);
+  if (extensionDemoEnabled || !settings.soaaToken) return { ok: false, skipped: true };
+  const result = await studyRequest(`${STUDY_API}/status`);
+  if (!result.ok) return result;
+  const { studyRetryQueue = [] } = await browser.storage.local.get("studyRetryQueue");
+  if (Array.isArray(studyRetryQueue) && studyRetryQueue.length) await flushStudyQueue(studyRetryQueue);
+  return result;
+}
+
+async function initializeSoaaConnection() {
+  browser.alarms.create("soaa-connection-heartbeat", { delayInMinutes: 1, periodInMinutes: 1 });
+  try { await heartbeatSoaa(); } catch { /* o alarme tentará novamente quando o desktop estiver disponível */ }
+}
+
 browser.alarms.onAlarm.addListener(async (alarm) => {
+  if (alarm.name === "soaa-connection-heartbeat") {
+    try { await heartbeatSoaa(); } catch { /* o alarme periódico preserva a reconexão após falha */ }
+    return;
+  }
   if (alarm.name === "soaa-demo-focus") {
     const { extensionDemoEnabled = false, extensionDemoState = {} } = await browser.storage.local.get(["extensionDemoEnabled", "extensionDemoState"]);
     if (!extensionDemoEnabled || !extensionDemoState.focusDeadline || extensionDemoState.focusDeadline > Date.now()) return;
@@ -955,7 +975,10 @@ browser.runtime.onInstalled.addListener(async () => {
   } catch {
     // menu já existe
   }
+  await initializeSoaaConnection();
 });
+
+browser.runtime.onStartup.addListener(initializeSoaaConnection);
 
 menusApi.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId !== "soaa-capture" || !tab || !tab.id) return;

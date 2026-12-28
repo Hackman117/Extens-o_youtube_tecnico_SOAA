@@ -22,6 +22,7 @@ function loadWorker({
   provideChrome = false,
   menus = "menus",
   initialState = {},
+  fetchResponses = [],
   storageFailure = null,
   alarmClearFailure = null
 } = {}) {
@@ -29,8 +30,11 @@ function loadWorker({
   const notifications = [];
   const menusCreated = [];
   let alarmCleared = null;
-  const runtime = { onMessage: eventSlot(), onInstalled: eventSlot(), getURL: (p) => `chrome-extension://soaa/${p}` };
+  const runtime = { onMessage: eventSlot(), onInstalled: eventSlot(), onStartup: eventSlot(), getURL: (p) => `chrome-extension://soaa/${p}` };
   const alarmEvent = eventSlot();
+  const alarms = [];
+  const requests = [];
+  const fetchQueue = [...fetchResponses];
   const menuClick = eventSlot();
   const commandEvent = eventSlot();
   const makeMenusApi = () => ({
@@ -61,7 +65,7 @@ function loadWorker({
     },
     alarms: {
       onAlarm: alarmEvent,
-      create() {},
+      create(name, info) { alarms.push({ name, ...info }); },
       async clear(name) { alarmCleared = name; if (alarmClearFailure) throw new Error(alarmClearFailure); return true; }
     },
     notifications: { async create(id, input) { notifications.push({ id, ...input }); } },
@@ -83,7 +87,11 @@ function loadWorker({
   else browser.menus = makeMenusApi();
 
   const sandbox = {
-    fetch: async () => ({ ok: true, status: 200, text: async () => "{}", json: async () => ({}) }),
+    fetch: async (url, options = {}) => {
+      requests.push({ url: String(url), ...options });
+      const response = fetchQueue.shift() ?? {};
+      return { ok: response.ok ?? true, status: response.status ?? 200, text: async () => response.text || JSON.stringify(response.data || {}), json: async () => response.data || {} };
+    },
     URL, URLSearchParams, Date, Math, Number, String, Object, Array, Boolean, Map, Set, Promise, JSON, Error,
     setTimeout(callback) { callback(); return 1; },
     clearTimeout() {}
@@ -93,7 +101,7 @@ function loadWorker({
   vm.runInNewContext(fs.readFileSync(scriptPath, "utf8"), sandbox, { filename: scriptPath });
   harness = {
     alarmEvent, commandEvent, global: sandbox, menuClick, menusCreated, notifications,
-    runtime, state, alarmsCleared: () => alarmCleared
+    runtime, state, alarms, requests, alarmsCleared: () => alarmCleared
   };
   return harness;
 }
@@ -169,6 +177,46 @@ function callStrictMv3Sync(listener, message) {
 afterEach(() => { harness = undefined; });
 
 describe("service worker MV3 do Chromium — compatibilidade e rejeições", () => {
+  it("restabelece conexão local no startup e retransmite a fila usando o token do SOAA", async () => {
+    const worker = loadWorker({
+      initialState: {
+        settings: { soaaToken: "pareado" },
+        studyRetryQueue: [{ endpoint: "http://127.0.0.1:3333/api/extension/quick-note", payload: { text: "fila" } }]
+      },
+      fetchResponses: [{ data: { connected: true } }, {}]
+    });
+
+    await worker.runtime.onStartup.listeners[0]();
+
+    assert.equal(worker.alarms.some((alarm) => alarm.name === "soaa-connection-heartbeat" && alarm.periodInMinutes === 1), true);
+    assert.equal(worker.requests[0].url, "http://127.0.0.1:3333/api/extension/status");
+    assert.equal(worker.requests[0].headers.Authorization, "Bearer pareado");
+    assert.deepEqual(Array.from(worker.state.studyRetryQueue), []);
+    assert.ok(worker.state.soaaCommStatus.lastOkAt > 0);
+  });
+
+  it("heartbeat periódico repete a tentativa e mantém fila ao receber HTTP 401 ou falha de rede", async () => {
+    const unauthorized = loadWorker({
+      initialState: { settings: { soaaToken: "antigo" }, studyRetryQueue: [{ endpoint: "http://127.0.0.1:3333/api/extension/quick-note", payload: {} }] },
+      fetchResponses: [{ ok: false, status: 401, data: { error: "pareamento inválido" } }]
+    });
+    await unauthorized.alarmEvent.listeners[0]({ name: "soaa-connection-heartbeat" });
+    assert.equal(unauthorized.requests.length, 1);
+    assert.equal(unauthorized.state.studyRetryQueue.length, 1);
+    assert.equal(unauthorized.state.soaaCommLog[0].status, 401);
+
+    const offline = loadWorker({ initialState: { settings: { soaaToken: "pareado" } } });
+    offline.global.fetch = async () => { throw new Error("SOAA fechado"); };
+    await offline.alarmEvent.listeners[0]({ name: "soaa-connection-heartbeat" });
+    assert.match(offline.state.soaaCommLog[0].message, /SOAA fechado/);
+    assert.equal(offline.state.studyRetryQueue, undefined);
+
+    const startupOffline = loadWorker({ initialState: { settings: { soaaToken: "pareado" } } });
+    startupOffline.global.fetch = async () => { throw new Error("SOAA fechado"); };
+    await startupOffline.runtime.onStartup.listeners[0]();
+    assert.equal(startupOffline.alarms.some((alarm) => alarm.name === "soaa-connection-heartbeat"), true);
+  });
+
   it("adapta a API exposta apenas em chrome e registra os ouvintes", async () => {
     const worker = loadWorker({ provideBrowser: false, provideChrome: true });
 
