@@ -23,6 +23,7 @@ async function openReader(t) {
     getViewport:()=>({width:500,height:700}),render:()=>({promise:Promise.resolve()}),cleanup(){}
   })})});
   vm.runInContext(read("pdf-pages.js"),dom.getInternalVMContext());
+  vm.runInContext(read("pdf-ink.js"),dom.getInternalVMContext());
   vm.runInContext(read("pdf-tool-settings.js"),dom.getInternalVMContext());
   vm.runInContext(read("pdf-reader.js").replace(/^import .*$/gm,""),dom.getInternalVMContext());
   const open=()=>el("file").onchange({target:{files:[{name:"Livro.pdf",arrayBuffer:async()=>new Uint8Array([5,6]).buffer}]}});
@@ -32,17 +33,17 @@ async function openReader(t) {
 
 test("interface salva ferramenta e cor por PDF e restaura ao reabrir",async t=>{
   const {w,el,storage,open}=await openReader(t);
-  el("ink-mode").value="highlighter";
+  el("ink-mode").value="rectangle";
   el("ink-color").value="#00aaee";
   el("ink-mode").dispatchEvent(new w.Event("change"));
   el("ink-color").dispatchEvent(new w.Event("change"));
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual({...storage[Object.keys(storage).find(key=>key.startsWith("pdf-tool-preferences:"))]},
-    {mode:"highlighter",color:"#00aaee"});
+    {mode:"rectangle",color:"#00aaee"});
   el("ink-mode").value="pen";
   el("ink-color").value="#d23b52";
   await open();
-  assert.equal(el("ink-mode").value,"highlighter");
+  assert.equal(el("ink-mode").value,"rectangle");
   assert.equal(el("ink-color").value,"#00aaee");
 });
 

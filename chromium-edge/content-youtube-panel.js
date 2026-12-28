@@ -18,6 +18,8 @@
     return {
       videoId,
       playlistId: url.searchParams.get("list") || "",
+      index: Number(url.searchParams.get("index") ||
+        document.querySelector("ytd-playlist-panel-renderer #index")?.textContent?.match(/(\d+)\s*\//)?.[1]) || null,
       url: videoId ? `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}` : location.href,
       title: document.title.replace(/\s*-\s*YouTube$/, ""),
       currentTime: Math.floor(Number(video?.currentTime) || 0),
@@ -64,7 +66,7 @@
     panel.setAttribute("aria-label", "Painel de estudo SOAA");
     panel.innerHTML = `<div class="head"><div class="brand"><p class="eyebrow">YouTube Técnico · SOAA</p><h2 class="title">Seu estudo, conectado</h2></div><button class="close" type="button" aria-label="Fechar painel">×</button></div>
       <div class="status" data-soaa-status role="status"><i class="dot"></i><span></span></div>
-      <section class="context"><span class="course" data-soaa-course></span><strong class="subject" data-soaa-subject>Escolha uma matéria</strong><span class="lesson" data-soaa-context></span><div class="row"><span class="muted" data-soaa-progress>Vídeo atual</span><button class="action" type="button" data-soaa-resume hidden>Retomar</button></div><div class="progress"><i data-soaa-progress-bar></i></div><div class="selectors"><label class="field" for="soaa-panel-course">Curso</label><select class="selector" id="soaa-panel-course" data-soaa-course-select></select><label class="field" for="soaa-panel-subject">Matéria</label><select class="selector" id="soaa-panel-subject" data-soaa-subject-select></select></div></section>
+      <section class="context"><span class="course" data-soaa-course></span><strong class="subject" data-soaa-subject>Escolha uma matéria</strong><span class="lesson" data-soaa-context></span><div class="row"><span class="muted" data-soaa-progress>Vídeo atual</span><button class="action" type="button" data-soaa-resume hidden>Retomar</button></div><div class="progress"><i data-soaa-progress-bar></i></div><div class="selectors"><label class="field" data-scope-box>Vincular à matéria<select class="selector" data-scope><option value="video">Esta videoaula</option><option value="playlist">Playlist inteira</option><option value="both">Ambos</option></select></label><button class="action" type="button" data-save-scope>Salvar vínculo</button><label class="field" for="soaa-panel-course">Curso</label><select class="selector" id="soaa-panel-course" data-soaa-course-select></select><label class="field" for="soaa-panel-subject">Matéria</label><select class="selector" id="soaa-panel-subject" data-soaa-subject-select></select></div></section>
       <section class="section"><div class="section-label"><span>Foco compartilhado</span><span class="focus-state" data-soaa-focus-state>Sem sessão ativa</span></div><div class="actions"><button class="action primary" type="button" data-soaa-focus-start>Iniciar Pomodoro</button><button class="action" type="button" data-soaa-focus-deep>Iniciar Deep Focus</button><button class="action" type="button" data-soaa-focus-pause hidden>Pausar foco</button><button class="action" type="button" data-soaa-focus-resume hidden>Retomar foco</button></div></section>
       <section class="section"><label class="section-label" for="soaa-panel-note">Brain Dump da aula</label><textarea class="note" id="soaa-panel-note" data-soaa-note maxlength="4000" placeholder="Dúvida, ideia ou resumo da aula…"></textarea><div class="actions"><button class="action primary" type="button" data-soaa-save-note>Salvar nota vinculada</button></div></section>
       <section class="section"><label class="section-label" for="soaa-panel-stop-reason">Por que parei? (opcional)</label><input class="selector" id="soaa-panel-stop-reason" type="text" maxlength="240" data-soaa-stop-reason placeholder="Ex.: dúvida no exercício, fim do bloco, pausa." /><div class="actions"><button class="action" type="button" data-soaa-save-stop-reason>Salvar por que parei</button></div></section>
@@ -76,6 +78,7 @@
     panel.querySelector("[data-soaa-resume]").addEventListener("click", resumeVideo);
     panel.querySelector("[data-soaa-save-note]").addEventListener("click", saveNote);
     panel.querySelector("[data-soaa-save-stop-reason]").addEventListener("click", saveStopReason);
+    panel.querySelector("[data-save-scope]").addEventListener("click", associateStudy);
     panel.querySelector("[data-soaa-course-select]").addEventListener("change", associateStudy);
     panel.querySelector("[data-soaa-subject-select]").addEventListener("change", associateStudy);
     panel.querySelector("[data-soaa-focus-start]").addEventListener("click", () => sendFocus("start", "pomodoro"));
@@ -129,6 +132,8 @@
     const panel = shadow.querySelector("[data-soaa-panel]");
     launcher.setAttribute("aria-expanded", String(opened));
     panel.hidden = !opened;
+    const target = videoMetadata();
+    shadow.querySelector("[data-scope-box]").hidden = !(target.videoId && target.playlistId);
     const status = shadow.querySelector("[data-soaa-status]");
     status.className = `status ${statusText.includes("offline") ? "error" : context?.connected ? "connected" : ""}`;
     status.querySelector("span").textContent = context?.demo ? "Modo demo · dados isolados" : statusText;
@@ -304,11 +309,12 @@
       render();
       return;
     }
+    const scope = video.videoId && video.playlistId ? shadow.querySelector("[data-scope]").value : "both";
     const subject = selectedOption(subjectSelect);
     const course = selectedOption(courseSelect);
     const payload = {
-      videoId: video.videoId || null,
-      playlistId: video.videoId ? null : video.playlistId,
+      videoId: scope === "playlist" ? null : video.videoId || null,
+      playlistId: scope === "video" ? null : video.playlistId || null,
       subjectId: Number(subjectSelect.value),
       courseId: courseSelect.value ? Number(courseSelect.value) : null,
       stepId: null

@@ -2,26 +2,28 @@
 
 ## Pedido e situação atual
 
-O painel lê o vídeo atual e pode mostrar a posição na playlist. Em uma URL com vídeo e lista, o vínculo do painel prioriza o vídeo. A extensão já salva pontos locais por vídeo e lista, mas ainda falta oferecer a escolha explícita do vínculo, guardar a última aula acessada de cada playlist sem exigir conclusão e reunir as aulas do dia em uma tela de retomada. Os itens abaixo são requisitos pendentes.
+A Biblioteca reúne os pontos locais de aulas com matéria. O painel aceita vínculo da videoaula, da playlist ou de ambos. A retomada entre perfis e a reconciliação de listas alteradas ainda precisam de validação com o SOAA.
+
+**Requisito registrado:** a extensão deve acompanhar vídeo e playlist. O acompanhamento do vídeo atual (posição e tempo assistido) e o da playlist (última aula acessada, posição na lista e tempo) devem coexistir, ser retomados de forma explícita e manter tempos independentes por contexto.
 
 ## P0 · Retomar os estudos
 
-- [ ] No painel do YouTube, mostrar a matéria e o curso. Ao associar, permitir escolher **Esta videoaula**, **Playlist inteira** ou **Ambos** quando os dois IDs existirem. Não remover um vínculo anterior ao salvar o outro.
+- [x] No painel do YouTube, mostrar a matéria e o curso. Ao associar, permitir escolher **Esta videoaula**, **Playlist inteira** ou **Ambos** quando os dois IDs existirem. Não remover um vínculo anterior ao salvar o outro.
 - [ ] Em **Aulas do dia**, listar as atividades de hoje por matéria e curso, com título da aula, nome da playlist, posição, tempo assistido, duração e última atualização. Incluir vídeo avulso, playlist e aula vinculada ao SOAA.
-- [ ] Permitir selecionar uma atividade e mostrar apenas os comandos que têm destino válido.
+- [x] Permitir selecionar uma atividade e mostrar apenas os comandos que têm destino válido.
 
 | Comando | Resultado ao clicar |
 | --- | --- |
-| Continuar aula | Abrir o material da aula selecionada na matéria correta e recuperar seu ponto de parada. |
+| Continuar aula | Retomar o último contexto usado naquela aula no dia selecionado. O vídeo avulso e cada playlist guardam tempos independentes. |
 | Continuar playlist | Abrir a última aula estudada daquela lista, com a fila do YouTube, a posição atual e o segundo salvo. |
 | Continuar videoaula | Retomar o vídeo escolhido no segundo salvo, sem trocar para outro vídeo nem alterar a posição de outra lista. |
 
-- [ ] Permitir **Remover de hoje** e **Limpar lista do dia** com confirmação e opção de desfazer. Remover apenas os itens da agenda diária. Preservar biblioteca, histórico, notas, vínculos, conclusões, progresso e dados do YouTube.
-- [ ] Permitir adicionar novamente uma aula removida e consultar dias anteriores. Usar a data local do estudante e evitar duplicação ao reabrir a mesma aula.
+- [x] Permitir **Remover de hoje** e **Limpar lista do dia** com confirmação e opção de desfazer. Remover apenas os itens da agenda diária. Preservar biblioteca, histórico, notas, vínculos, conclusões, progresso e dados do YouTube.
+- [x] Permitir adicionar novamente uma aula removida e consultar dias anteriores. Usar a data local do estudante e evitar duplicação ao reabrir a mesma aula.
 
 ## P0 · Progresso e sincronização
 
-- [ ] Registrar separadamente o ponto por vídeo, a ocorrência na playlist e a última aula efetivamente estudada na lista. Registrar IDs do vídeo e da playlist, posição, total quando disponível, segundo atual, duração, matéria, curso e data de atualização.
+- [x] Registrar separadamente o ponto por vídeo, a ocorrência na playlist e a última aula efetivamente estudada na lista. Registrar IDs do vídeo e da playlist, posição, total quando disponível, segundo atual, duração, matéria, curso e data de atualização.
 - [ ] Atualizar durante a reprodução, ao pausar, avançar, trocar de aula ou sair. Ignorar anúncios. Não substituir o ponto anterior por zero durante carregamento ou navegação interna do YouTube.
 - [ ] Exibir separadamente o percentual do vídeo, o número da aula e as conclusões da playlist. Não marcar o curso como concluído só porque a última aula foi aberta. Se faltar o total, mostrar apenas os dados conhecidos.
 - [ ] Usar o armazenamento local e a fila autenticada do SOAA. Ao reconectar, impedir que um envio antigo faça a leitura retroceder. O modo demo não altera o histórico real.

@@ -219,3 +219,19 @@ describe("store da extensão Firefox", () => {
     assert.equal(element.dataset.tone, "error");
   });
 });
+
+it("reimporta por ocorrência e restaura progresso de aulas arquivadas", async () => {
+  const api = loadStore();
+  const list = ids => api.normalize([{id:"PL", videos:ids.map(id=>({id,title:id}))}])[0];
+  const first = list(["a","b","a"]);
+  first.videos[0].watchedSeconds=10;
+  first.videos[1].watched=true;
+  first.videos[2].watchedSeconds=30;
+  await api.savePlaylists([first]);
+  const [removed]=await api.savePlaylists([list(["a"])]);
+  assert.equal(removed.archivedVideos.length,2);
+  const [restored]=await api.savePlaylists([list(["b","a","a"])]);
+  assert.deepEqual(Array.from(restored.videos,v=>v.watchedSeconds),[0,10,30]);
+  assert.equal(restored.totals.watched,1);
+  assert.equal(restored.archivedVideos.length,0);
+});

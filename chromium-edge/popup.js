@@ -463,6 +463,8 @@ let payload = null;
 let studyPanelStarted = false;
 let popupInitialized = false;
 let connectionMonitor = null;
+const COMM_LOG_KEY = "soaaCommLog";
+const COMM_STATUS_KEY = "soaaCommStatus";
 
 function setConnectionIndicator(state, pending = 0) {
   const indicator = document.getElementById("connection-indicator");
@@ -499,13 +501,97 @@ async function refreshConnectionIndicator() {
 function startConnectionMonitor() {
   if (connectionMonitor !== null || document.body.classList.contains("demo-mode")) return;
   void refreshConnectionIndicator();
-  connectionMonitor = window.setInterval(() => { void refreshConnectionIndicator(); }, 5000);
+  void refreshConnectionDiagnostics();
+  connectionMonitor = window.setInterval(() => {
+    void refreshConnectionIndicator();
+    void refreshConnectionDiagnostics();
+  }, 5000);
 }
 
 function stopConnectionMonitor() {
   if (connectionMonitor === null) return;
   window.clearInterval(connectionMonitor);
   connectionMonitor = null;
+}
+
+function buildConnectionLogItem(entry) {
+  const item = document.createElement("li");
+  const head = document.createElement("div");
+  head.className = "connection-log-head";
+  const operation = document.createElement("strong");
+  operation.textContent = String(entry.operation || "").trim() || "Comunicação com SOAA";
+  const time = document.createElement("span");
+  time.className = "muted small";
+  const at = Number(entry.at) || 0;
+  const count = Number(entry.count);
+  time.textContent = `${new Date(at).toLocaleTimeString("pt-BR")}${count > 1 ? ` · ${count}x` : ""}`;
+  head.append(operation, time);
+  const message = document.createElement("p");
+  message.textContent = String(entry.message || "").trim() || "Falha sem detalhes.";
+  item.append(head, message);
+  const endpoint = String(entry.endpoint || "").trim();
+  if (endpoint) {
+    const code = document.createElement("code");
+    code.textContent = endpoint;
+    item.append(code);
+  }
+  return item;
+}
+
+async function refreshConnectionDiagnostics() {
+  const panel = document.getElementById("connection-diagnostics");
+  if (!panel || panel.hidden) return;
+  const message = document.getElementById("connection-diagnostics-message");
+  message.textContent = "";
+  try {
+    const data = await browser.storage.local.get(["settings", "studyRetryQueue", COMM_LOG_KEY, COMM_STATUS_KEY]);
+    const settings = data.settings && typeof data.settings === "object" ? data.settings : {};
+    const status = data[COMM_STATUS_KEY] && typeof data[COMM_STATUS_KEY] === "object" ? data[COMM_STATUS_KEY] : {};
+    const entries = (Array.isArray(data[COMM_LOG_KEY]) ? data[COMM_LOG_KEY] : []).filter((entry) => entry && typeof entry === "object");
+    document.getElementById("connection-token-state").textContent = settings.soaaToken ? "Token configurado" : "Sem token · conecte nas Opções";
+    const lastOkAt = Number(status.lastOkAt) || 0;
+    document.getElementById("connection-last-ok").textContent = lastOkAt > 0 ? new Date(lastOkAt).toLocaleString("pt-BR") : "Nenhum contato registrado";
+    const queue = data.studyRetryQueue;
+    document.getElementById("connection-queue").textContent = `${Array.isArray(queue) ? queue.length : 0} envio(s) na fila`;
+    document.getElementById("connection-log-list").replaceChildren(...entries.map(buildConnectionLogItem));
+    document.getElementById("connection-log-empty").hidden = entries.length > 0;
+  } catch {
+    message.textContent = "Não foi possível ler o histórico local de erros.";
+  }
+}
+
+function toggleConnectionDiagnostics() {
+  if (document.body.classList.contains("demo-mode")) return;
+  const indicator = document.getElementById("connection-indicator");
+  const panel = document.getElementById("connection-diagnostics");
+  const open = panel.hidden;
+  panel.hidden = !open;
+  indicator.setAttribute("aria-expanded", String(open));
+  if (open) void refreshConnectionDiagnostics();
+}
+
+async function testConnectionDiagnostics() {
+  await refreshConnectionIndicator();
+  await refreshConnectionDiagnostics();
+}
+
+async function clearConnectionDiagnostics() {
+  try {
+    await browser.storage.local.remove(COMM_LOG_KEY);
+    await refreshConnectionDiagnostics();
+  } catch {
+    document.getElementById("connection-diagnostics-message").textContent = "Não foi possível limpar o histórico local.";
+  }
+}
+
+function setupConnectionDiagnostics() {
+  const indicator = document.getElementById("connection-indicator");
+  const panel = document.getElementById("connection-diagnostics");
+  if (!indicator || !panel) return;
+  indicator.setAttribute("aria-expanded", "false");
+  indicator.addEventListener("click", toggleConnectionDiagnostics);
+  document.getElementById("connection-log-refresh").addEventListener("click", () => void testConnectionDiagnostics());
+  document.getElementById("connection-log-clear").addEventListener("click", () => void clearConnectionDiagnostics());
 }
 
 function setupPopupTabs() {
@@ -783,6 +869,7 @@ document.getElementById("book-sites-check").addEventListener("click", () => void
 document.getElementById("demo-book-sites-check").addEventListener("click", () => void analyzeGoogleResultSites({ buttonId: "demo-book-sites-check", statusId: "demo-book-sites-status", listId: "demo-book-sites-results" }));
 
 setupPopupTabs();
+setupConnectionDiagnostics();
 void SOAAExtensionDemo.init().then((demoEnabled) => {
   document.querySelector("main").classList.toggle("demo-active", demoEnabled);
   if (demoEnabled) setConnectionIndicator("demo");

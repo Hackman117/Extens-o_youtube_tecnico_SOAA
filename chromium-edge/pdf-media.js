@@ -194,15 +194,26 @@
     const out=canvas.getContext("2d");
     out.drawImage(el("sheet"),0,0);
     paint(out);
+    globalThis.pdfText?.paint?.(out,canvas.width,canvas.height);
     out.drawImage(el("ink-overlay"),0,0);
     const name="pagina-"+page+".png";
     canvas.toBlob(blob=>{
       if (!blob) return message("Não foi possível gerar a imagem.");
-      const a=document.createElement("a");
-      a.href=URL.createObjectURL(blob);
-      a.download=name;
-      a.click();
-      setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+      const download=()=>{
+        const a=document.createElement("a");
+        a.href=URL.createObjectURL(blob);
+        a.download=name;
+        a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+      };
+      const saving=globalThis.pdfExport?.save?.(blob,name) ?? Promise.resolve("download");
+      void saving.then(result=>{
+        if (result==="folder") return message(name+" salvo em "+globalThis.pdfExport.folderName()+".");
+        download();
+        message(result==="fallback"
+          ? "Não foi possível salvar na pasta escolhida. Baixado para Downloads."
+          : "Página PNG enviada para o download do navegador.");
+      });
     });
   };
   window.addEventListener("beforeprint",()=>{if(editing)setEditing(false);});

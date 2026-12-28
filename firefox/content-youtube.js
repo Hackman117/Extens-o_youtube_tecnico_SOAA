@@ -16,9 +16,27 @@
 
   const isWatchPage = () => location.pathname === "/watch" || /^\/live\//.test(location.pathname);
 
+  function playlistCounter() {
+    const panel = document.querySelector("ytd-playlist-panel-renderer");
+    if (!panel || typeof panel.querySelectorAll !== "function") return null;
+    for (const el of panel.querySelectorAll(".index-message, #playlist-count, #publisher-container #stats, #byline, #publisher-container")) {
+      const match = String(el.textContent).trim().match(/^(\d+)\s*\/\s*([\d.,]+)$/);
+      if (match) return { index: Number(match[1]), total: Number(match[2].replace(/[.,]/g, "")) };
+    }
+    return null;
+  }
+
   function metadata() {
     const url = new URL(location.href);
+    const counter = playlistCounter();
+    const position = Number(url.searchParams.get("index") || counter?.index);
+    const occurrence = url.searchParams.get("list") && (position || counter) ? {
+      index: position > 0 ? position : null,
+      total: counter?.total || null,
+      playlistTitle: document.querySelector("ytd-playlist-panel-renderer #title")?.textContent?.trim()
+    } : {};
     return {
+      ...occurrence,
       url: `https://www.youtube.com/watch?v=${encodeURIComponent(url.searchParams.get("v") || "")}`,
       videoId: url.searchParams.get("v"),
       playlistId: url.searchParams.get("list"),
@@ -34,9 +52,10 @@
     if (!force && now - lastSentAt < 9_500) return;
     lastSentAt = now;
     const data = metadata();
-    if (!data.videoId) return;
+    if (!data.videoId || (!data.currentTime && !data.duration) || document.querySelector("#movie_player")?.classList?.contains("ad-showing")) return;
     browser.runtime.sendMessage({ type: "soaa:study:progress", payload: {
       urlVideo: data.url, videoId: data.videoId, playlistId: data.playlistId,
+      ...(data.index ? { index: data.index, total: data.total, playlistTitle: data.playlistTitle } : {}),
       title: data.title, timestampCurrentSeconds: data.currentTime,
       durationSeconds: data.duration, completed: data.duration > 0 && data.currentTime / data.duration >= 0.95
     } }).catch(() => {});
@@ -104,10 +123,12 @@
 
   document.addEventListener("yt-navigate-finish", syncPage);
   window.addEventListener("pagehide", () => {
-    if (!video || !isWatchPage()) return;
+    if (!video || !isWatchPage() || document.querySelector("#movie_player")?.classList?.contains("ad-showing")) return;
     const data = metadata();
+    if (!data.videoId || (!data.currentTime && !data.duration)) return;
     browser.runtime.sendMessage({ type: "soaa:study:progress", payload: {
       urlVideo: data.url, videoId: data.videoId, playlistId: data.playlistId, title: data.title,
+      ...(data.index ? { index: data.index, total: data.total, playlistTitle: data.playlistTitle } : {}),
       timestampCurrentSeconds: data.currentTime, durationSeconds: data.duration, completed: false
     } }).catch(() => {});
     syncPage();

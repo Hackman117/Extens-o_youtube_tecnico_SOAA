@@ -16,7 +16,7 @@ let harness;
 
 function eventSlot() { return { listeners: [], addListener(fn) { this.listeners.push(fn); } }; }
 
-function loadBackground({ state: initialState = {}, responses = [], fetchError = null, identity = { name: "Mecatrônica" }, oauthResultUrl = "https://soaa.invalid/callback#access_token=oauth&expires_in=3600", tabResponses = [], tabError = null, tabGetError = null, tabStatus = "complete", clockStep = 0, menuError = null, activeTab = { id: 7, status: "complete" } } = {}) {
+function loadBackground({ state: initialState = {}, responses = [], fetchError = null, identity = { name: "Mecatrônica" }, oauthResultUrl = "https://soaa.invalid/callback#access_token=oauth&expires_in=3600", tabResponses = [], tabError = null, tabGetError = null, tabStatus = "complete", clockStep = 0, menuError = null, storageSetErrorFor = null, activeTab = { id: 7, status: "complete" } } = {}) {
   const state = structuredClone(initialState);
   const requests = [];
   const alarms = [];
@@ -45,7 +45,10 @@ function loadBackground({ state: initialState = {}, responses = [], fetchError =
           if (Array.isArray(keys)) return Object.fromEntries(keys.map((key) => [key, state[key]]));
           return { ...state };
         },
-        async set(patch) { Object.assign(state, patch); },
+        async set(patch) {
+          if (storageSetErrorFor && Object.prototype.hasOwnProperty.call(patch, storageSetErrorFor)) throw new Error("falha de escrita local");
+          Object.assign(state, patch);
+        },
         async remove(keys) { for (const key of Array.isArray(keys) ? keys : [keys]) delete state[key]; }
       },
       session: {
@@ -863,4 +866,173 @@ it("mantém apenas a posição mais recente do PDF ou artigo sem apagar notas", 
     assert.equal(app.requests.length,2);
     assert.equal(app.state.studyRetryQueue.length,0);
   }
+});
+
+it("consulta o SOAA pela URL da ocorrência sem misturar o ponto avulso", async () => {
+  const runtime = loadBackground({
+    state: {settings: {soaaToken:"secret"}},
+    responses: [{data:{}},{data:[]},{data:[]},{data:{}},{data:{timestampCurrentSeconds:750}},{data:{}}]
+  });
+  const video = {videoId:"abc",playlistId:"PL",index:64,url:"https://www.youtube.com/watch?v=abc"};
+  const panel=await send(runtime,{type:"soaa:study:panel-state",video});
+  const params=new URL(runtime.requests[4].url).searchParams;
+  assert.equal(params.get("context"),"playlist");
+  assert.equal(params.get("url"),video.url+"&list=PL&index=64");
+  assert.equal(panel.resumeSeconds,750);
+});
+
+it("registra erros de consulta no histórico local e agrupa repetições", async () => {
+  const runtime = loadBackground({ state: { settings: { soaaToken: "" } } });
+  if (chromiumBuild) {
+    const invalidUrl = await send(runtime, { type: "soaa:study:request", url: "url-invalida" });
+    assert.match(invalidUrl.error, /Invalid URL/i);
+  } else {
+    await assert.rejects(send(runtime, { type: "soaa:study:request", url: "url-invalida" }), /Invalid URL/i);
+  }
+  assert.equal(runtime.state.soaaCommLog.length, 1);
+  const invalidEntry = runtime.state.soaaCommLog[0];
+  assert.equal(invalidEntry.operation, "Consulta SOAA");
+  assert.equal(invalidEntry.endpoint, "url-invalida");
+  assert.match(invalidEntry.message, /Invalid URL/i);
+  assert.equal(invalidEntry.status, null);
+  assert.equal(invalidEntry.count, 1);
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (chromiumBuild) {
+      const result = await send(runtime, { type: "soaa:study:request", url: "http://127.0.0.1:3333/api/extension/status?secret=1" });
+      assert.match(result.error, /Conecte a extensão ao SOAA/);
+    } else {
+      await assert.rejects(send(runtime, { type: "soaa:study:request", url: "http://127.0.0.1:3333/api/extension/status?secret=1" }), /Conecte a extensão ao SOAA/);
+    }
+  }
+  assert.equal(runtime.state.soaaCommLog.length, 2);
+  assert.equal(runtime.state.soaaCommLog[0].operation, "Consulta status");
+  assert.equal(runtime.state.soaaCommLog[0].endpoint, "http://127.0.0.1:3333/api/extension/status");
+  assert.equal(runtime.state.soaaCommLog[0].count, 2);
+  assert.doesNotMatch(JSON.stringify(runtime.state.soaaCommLog), /secret=1/);
+  assert.equal(runtime.state.soaaCommLog[1].count, 1);
+});
+
+it("registra falha HTTP com detalhe, sucesso e respeita o limite do histórico", async () => {
+  const runtime = loadBackground({
+    state: { settings: { soaaToken: "secret" } },
+    responses: [
+      { ok: false, status: 401, data: { error: "Token de conexão ausente ou inválido" } },
+      { ok: false, status: 503, data: {} },
+      { ok: true, status: 200, data: { ok: true } }
+    ]
+  });
+  const unauthorized = await send(runtime, { type: "soaa:study:request", url: "http://127.0.0.1:3333/api/extension/status" });
+  assert.equal(unauthorized.ok, false);
+  assert.equal(unauthorized.status, 401);
+  assert.equal(runtime.state.soaaCommLog[0].status, 401);
+  assert.equal(runtime.state.soaaCommLog[0].message, "SOAA HTTP 401: Token de conexão ausente ou inválido");
+  const unavailable = await send(runtime, { type: "soaa:study:request", url: "http://127.0.0.1:3333/api/extension/subjects" });
+  assert.equal(unavailable.ok, false);
+  assert.equal(runtime.state.soaaCommLog[0].message, "SOAA HTTP 503");
+  const ok = await send(runtime, { type: "soaa:study:request", url: "http://127.0.0.1:3333/api/extension/status" });
+  assert.equal(ok.ok, true);
+  assert.ok(runtime.state.soaaCommStatus.lastOkAt > 0);
+
+  const limit = loadBackground({
+    state: { settings: { soaaToken: "secret" } },
+    responses: Array.from({ length: 21 }, (_, index) => ({ ok: false, status: 500, data: { error: `falha-${index}` } }))
+  });
+  for (let index = 0; index < 21; index += 1) {
+    await send(limit, { type: "soaa:study:request", url: `http://127.0.0.1:3333/api/extension/recurso-${index}` });
+  }
+  assert.equal(limit.state.soaaCommLog.length, 20);
+  assert.equal(limit.state.soaaCommLog[0].operation, "Consulta recurso-20");
+  assert.equal(limit.state.soaaCommLog[19].operation, "Consulta recurso-1");
+});
+
+it("tolera histórico corrompido, contagem legada e falha de escrita do diagnóstico", async () => {
+  const corrupted = loadBackground({
+    state: { settings: { soaaToken: "secret" }, soaaCommLog: "corrompido" },
+    fetchError: "rede fora"
+  });
+  const queued = await send(corrupted, { type: "soaa:study:note", payload: { text: "nota" } });
+  assert.equal(queued.queued, true);
+  assert.equal(queued.error, "rede fora");
+  assert.equal(corrupted.state.soaaCommLog.length, 1);
+  assert.equal(corrupted.state.soaaCommLog[0].operation, "Envio quick-note");
+  assert.equal(corrupted.state.soaaCommLog[0].message, "rede fora");
+  assert.equal(corrupted.state.studyRetryQueue.length, 1);
+
+  const legacy = loadBackground({
+    state: {
+      settings: { soaaToken: "secret" },
+      soaaCommLog: [{ at: 1, operation: "Consulta status", endpoint: "http://127.0.0.1:3333/api/extension/status", status: 503, message: "SOAA HTTP 503" }]
+    },
+    responses: [{ ok: false, status: 503, data: {} }]
+  });
+  await send(legacy, { type: "soaa:study:request", url: "http://127.0.0.1:3333/api/extension/status" });
+  assert.equal(legacy.state.soaaCommLog.length, 1);
+  assert.equal(legacy.state.soaaCommLog[0].count, 2);
+
+  const logWriteFailure = loadBackground({
+    state: { settings: { soaaToken: "secret" } },
+    responses: [{ ok: false, status: 401, data: {} }],
+    storageSetErrorFor: "soaaCommLog"
+  });
+  const failed = await send(logWriteFailure, { type: "soaa:study:request", url: "http://127.0.0.1:3333/api/extension/status" });
+  assert.equal(failed.ok, false);
+  assert.equal(failed.status, 401);
+
+  const successWriteFailure = loadBackground({
+    state: { settings: { soaaToken: "secret" } },
+    responses: [{ ok: true, status: 200, data: {} }],
+    storageSetErrorFor: "soaaCommStatus"
+  });
+  const stillOk = await send(successWriteFailure, { type: "soaa:study:request", url: "http://127.0.0.1:3333/api/extension/status" });
+  assert.equal(stillOk.ok, true);
+});
+
+it("registra falhas de envio, reenvio da fila e retomada de documento", async () => {
+  const offline = loadBackground({
+    state: { settings: { soaaToken: "secret" } },
+    fetchError: new Error("ponte fora")
+  });
+  const sent = await send(offline, { type: "soaa:study:note", payload: { text: "nota" } });
+  assert.equal(sent.queued, true);
+  assert.equal(offline.state.soaaCommLog[0].operation, "Envio quick-note");
+  assert.equal(offline.state.soaaCommLog[0].message, "ponte fora");
+
+  const flushFail = loadBackground({
+    state: {
+      settings: { soaaToken: "secret" },
+      studyRetryQueue: [{ endpoint: "http://127.0.0.1:3333/api/extension/pdf/progress", payload: { page: 2 } }]
+    },
+    responses: [{ ok: false, status: 503 }]
+  });
+  await flushFail.alarmEvent.listeners[0]({ name: "soaa-study-retry" });
+  assert.equal(flushFail.state.soaaCommLog[0].operation, "Reenvio pdf/progress");
+  assert.equal(flushFail.state.soaaCommLog[0].status, 503);
+  assert.equal(flushFail.state.soaaCommLog[0].message, "SOAA HTTP 503");
+  assert.equal(flushFail.state.studyRetryQueue.length, 1);
+
+  const flushOk = loadBackground({
+    state: {
+      settings: { soaaToken: "secret" },
+      studyRetryQueue: [{ endpoint: "http://127.0.0.1:3333/api/extension/quick-note", payload: { text: "nota" } }]
+    },
+    responses: [{ ok: true }]
+  });
+  await flushOk.alarmEvent.listeners[0]({ name: "soaa-study-retry" });
+  assert.deepEqual(Array.from(flushOk.state.studyRetryQueue), []);
+  assert.ok(flushOk.state.soaaCommStatus.lastOkAt > 0);
+
+  const bookmark = loadBackground({ state: {} });
+  const fallback = await send(bookmark, { type: "soaa:docs:get-bookmark", url: "https://docs.example/a" });
+  assert.deepEqual({ ...fallback }, { scrollY: 0, scrollPosition: 0 });
+  assert.equal(bookmark.state.soaaCommLog[0].operation, "Retomada de documento");
+  assert.equal(bookmark.state.soaaCommLog[0].message, "SOAA desconectado");
+
+  const bookmarkOk = loadBackground({
+    state: { settings: { soaaToken: "doc-token" } },
+    responses: [{ ok: true, status: 200, data: { scrollPosition: 42 } }]
+  });
+  const saved = await send(bookmarkOk, { type: "soaa:docs:get-bookmark", url: "https://docs.example/a" });
+  assert.equal(saved.scrollY, 42);
+  assert.ok(bookmarkOk.state.soaaCommStatus.lastOkAt > 0);
 });

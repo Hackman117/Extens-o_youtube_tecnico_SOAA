@@ -10,7 +10,7 @@ const root = process.env.SOAA_EXTENSION_ROOT || path.join(__dirname, "..");
 const scriptPath = path.join(root, "content-youtube.js");
 let harness;
 
-function loadScript({ href = "https://www.youtube.com/watch?v=video-1&list=playlist-1", video = makeVideo(), messageError = false } = {}) {
+function loadScript({ href = "https://www.youtube.com/watch?v=video-1&list=playlist-1", video = makeVideo(), messageError = false, elements = {} } = {}) {
   let clock = 0;
   let listener;
   const messages = [];
@@ -32,7 +32,7 @@ function loadScript({ href = "https://www.youtube.com/watch?v=video-1&list=playl
   const document = {
     title: "Cálculo I - YouTube",
     body,
-    querySelector: () => selectedVideo,
+    querySelector: (selector) => Object.prototype.hasOwnProperty.call(elements, selector) ? elements[selector] : selectedVideo,
     addEventListener: (type, callback) => documentListeners.set(type, callback)
   };
   const window = {
@@ -233,6 +233,91 @@ describe("content script YouTube da extensão Firefox", () => {
     assert.equal(metadata.url, "https://www.youtube.com/watch?v=");
     runtime.listener({ type: "soaa:study:checkpoint" });
     assert.equal(runtime.messages.length, 0);
+  });
+
+  it("lê o contador da playlist sem concatenar a cópia oculta e envia index e total", async () => {
+    const panel = {
+      querySelectorAll: () => [
+        { textContent: "Mecatrônica & Robótica22 / 62922 / 629" },
+        { textContent: "22 / 629" }
+      ]
+    };
+    const runtime = loadScript({
+      href: "https://www.youtube.com/watch?v=video-1&list=playlist-1",
+      video: makeVideo({ currentTime: 12, duration: 100, paused: true }),
+      elements: {
+        "ytd-playlist-panel-renderer": panel,
+        "ytd-playlist-panel-renderer #title": { textContent: " Mecatrônica & Robótica " }
+      }
+    });
+    const metadata = await runtime.listener({ type: "soaa:study:metadata" });
+    assert.equal(metadata.index, 22);
+    assert.equal(metadata.total, 629);
+    assert.equal(metadata.playlistTitle, "Mecatrônica & Robótica");
+    runtime.listener({ type: "soaa:study:checkpoint" });
+    const progress = runtime.messages.find((message) => message.type === "soaa:study:progress");
+    assert.equal(progress.payload.index, 22);
+    assert.equal(progress.payload.total, 629);
+    assert.equal(progress.payload.playlistTitle, "Mecatrônica & Robótica");
+
+    const byUrl = loadScript({
+      href: "https://www.youtube.com/watch?v=video-1&list=playlist-1&index=7",
+      video: makeVideo({ currentTime: 12, duration: 100, paused: true })
+    });
+    const indexed = await byUrl.listener({ type: "soaa:study:metadata" });
+    assert.equal(indexed.index, 7);
+    assert.equal(indexed.total, null);
+
+    const noPanel = loadScript({
+      href: "https://www.youtube.com/watch?v=video-1&list=playlist-1",
+      elements: { "ytd-playlist-panel-renderer": null }
+    });
+    assert.equal((await noPanel.listener({ type: "soaa:study:metadata" })).total, undefined);
+
+    const noMatch = loadScript({
+      href: "https://www.youtube.com/watch?v=video-1&list=playlist-1",
+      elements: { "ytd-playlist-panel-renderer": { querySelectorAll: () => [{ textContent: "sem contador" }] } }
+    });
+    assert.equal((await noMatch.listener({ type: "soaa:study:metadata" })).total, undefined);
+
+    const brokenPanel = loadScript({
+      href: "https://www.youtube.com/watch?v=video-1&list=playlist-1",
+      elements: { "ytd-playlist-panel-renderer": { textContent: "22 / 629" } }
+    });
+    assert.equal((await brokenPanel.listener({ type: "soaa:study:metadata" })).total, undefined);
+
+    const zero = loadScript({
+      href: "https://www.youtube.com/watch?v=video-1&list=playlist-1&index=0",
+      elements: { "ytd-playlist-panel-renderer": { querySelectorAll: () => [{ textContent: "0 / 10" }] } }
+    });
+    const zeroMeta = await zero.listener({ type: "soaa:study:metadata" });
+    assert.equal(zeroMeta.index, null);
+    assert.equal(zeroMeta.total, 10);
+  });
+
+  it("ignora anúncios e checkpoint sem mídia no envio e no pagehide", () => {
+    const ad = { classList: { contains: (name) => name === "ad-showing" } };
+    const withAd = loadScript({ video: makeVideo({ currentTime: 12, duration: 100 }), elements: { "#movie_player": ad } });
+    withAd.listener({ type: "soaa:study:checkpoint" });
+    withAd.windowListeners.get("pagehide")();
+    assert.equal(withAd.messages.length, 0);
+
+    const empty = loadScript({
+      video: makeVideo({ currentTime: 0, duration: 0 }),
+      elements: { "#movie_player": { classList: { contains: () => false } } }
+    });
+    empty.listener({ type: "soaa:study:checkpoint" });
+    empty.windowListeners.get("pagehide")();
+    assert.equal(empty.messages.length, 0);
+
+    const indexed = loadScript({
+      href: "https://www.youtube.com/watch?v=video-1&list=playlist-1&index=5",
+      video: makeVideo({ currentTime: 12, duration: 100 })
+    });
+    indexed.windowListeners.get("pagehide")();
+    assert.equal(indexed.messages.length, 1);
+    assert.equal(indexed.messages[0].payload.index, 5);
+    assert.equal(indexed.messages[0].payload.total, null);
   });
 
   it("não envia durante a navegação SPA, cancela frame pendente e absorve falha da bridge", async () => {

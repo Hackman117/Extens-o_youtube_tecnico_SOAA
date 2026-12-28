@@ -765,3 +765,21 @@ describe("painel contextual YouTube SOAA", () => {
     blankError.window.close();
   });
 });
+
+it("salva a playlist ou ambos com a matéria já selecionada", async () => {
+  const runtime = loadPanel({ responses: {
+    "soaa:study:panel-state": { ok: true, connected: true, subject: { id: 4, name: "Cálculo" } }
+  } });
+  const panel = shadow(runtime);
+  panel.querySelector("[data-soaa-launcher]").click();
+  await flush();
+  for (const scope of ["playlist", "both"]) {
+    panel.querySelector("[data-scope]").value = scope;
+    panel.querySelector("[data-save-scope]").click();
+    await flush();
+    const result = runtime.calls.filter(m => m.type === "soaa:study:associate").at(-1);
+    assert.equal(result.payload.playlistId, "playlist-1");
+    assert.equal(result.payload.videoId, scope === "both" ? "calculo-1" : null);
+  }
+  runtime.window.close();
+});

@@ -14,21 +14,76 @@ const DEFAULT_SETTINGS = {
 const SOURCE = "youtube-tecnico-soaa";
 const EXPORT_VERSION = 2;
 const STUDY_API = "http://127.0.0.1:3333/api/extension";
+const COMM_LOG_KEY = "soaaCommLog";
+const COMM_STATUS_KEY = "soaaCommStatus";
+const COMM_LOG_LIMIT = 20;
+
+function commEndpoint(url) {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return String(url).slice(0, 120);
+  }
+}
+function commPath(url) {
+  try {
+    return new URL(url).pathname.replace("/api/extension/", "");
+  } catch {
+    return "SOAA";
+  }
+}
+function cleanCommMessage(value) {
+  return String(value).replace(/\s+/g, " ").trim().slice(0, 240);
+}
+async function recordCommError(operation, url, error, status = null) {
+  const endpoint = commEndpoint(url);
+  const message = cleanCommMessage(error?.message || error);
+  const entry = { at: Date.now(), operation, endpoint, status, message, count: 1 };
+  try {
+    const { [COMM_LOG_KEY]: existing = [] } = await browser.storage.local.get(COMM_LOG_KEY);
+    const list = Array.isArray(existing) ? existing : [];
+    const key = `${operation}|${endpoint}|${status}|${message}`;
+    const match = list.findIndex((item) => `${item.operation}|${item.endpoint}|${item.status}|${item.message}` === key);
+    if (match >= 0) {
+      entry.count = (Number(list[match].count) || 1) + 1;
+      list.splice(match, 1);
+    }
+    await browser.storage.local.set({ [COMM_LOG_KEY]: [entry, ...list].slice(0, COMM_LOG_LIMIT) });
+  } catch { /* diagnóstico não pode interromper a comunicação */ }
+}
+async function recordCommSuccess() {
+  try {
+    await browser.storage.local.set({ [COMM_STATUS_KEY]: { lastOkAt: Date.now() } });
+  } catch { /* diagnóstico não pode interromper a comunicação */ }
+}
 
 async function studyRequest(url, options = {}) {
-  const target = new URL(url);
-  if (target.origin !== "http://127.0.0.1:3333" || !target.pathname.startsWith("/api/extension/")) throw new Error("Destino local SOAA não permitido.");
-  const { settings = {} } = await browser.storage.local.get("settings");
-  if (!settings.soaaToken) throw new Error("Conecte a extensão ao SOAA nas opções.");
-  const response = await fetch(target.href, {
-    method: options.method || "GET",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${settings.soaaToken}` },
-    body: options.body || undefined
-  });
-  const raw = await response.text();
-  let data = raw;
-  try { data = raw ? JSON.parse(raw) : null; } catch { /* mantém resposta textual para diagnóstico */ }
-  return { ok: response.ok, status: response.status, data };
+  let target;
+  try {
+    target = new URL(url);
+    if (target.origin !== "http://127.0.0.1:3333" || !target.pathname.startsWith("/api/extension/")) throw new Error("Destino local SOAA não permitido.");
+    const { settings = {} } = await browser.storage.local.get("settings");
+    if (!settings.soaaToken) throw new Error("Conecte a extensão ao SOAA nas opções.");
+    const response = await fetch(target.href, {
+      method: options.method || "GET",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${settings.soaaToken}` },
+      body: options.body || undefined
+    });
+    const raw = await response.text();
+    let data = raw;
+    try { data = raw ? JSON.parse(raw) : null; } catch { /* mantém resposta textual para diagnóstico */ }
+    if (!response.ok) {
+      const detail = String(data?.error || "").replace(/\s+/g, " ").trim().slice(0, 160);
+      await recordCommError(`Consulta ${commPath(target.href)}`, target.href, detail ? `SOAA HTTP ${response.status}: ${detail}` : `SOAA HTTP ${response.status}`, response.status);
+      return { ok: false, status: response.status, data };
+    }
+    await recordCommSuccess();
+    return { ok: true, status: response.status, data };
+  } catch (error) {
+    await recordCommError(target ? `Consulta ${commPath(target.href)}` : "Consulta SOAA", target ? target.href : url, error);
+    throw error;
+  }
 }
 async function saveLocalAssociation(payload) {
   if (!payload) return;
@@ -46,8 +101,42 @@ async function saveLocalStopReason(payload) {
   const history = Array.isArray(stopReasonHistory) ? stopReasonHistory : [];
   await browser.storage.local.set({ stopReasonHistory: [{ ...payload, stopReason: reason, createdAt: Date.now() }, ...history].slice(0, 100) });
 }
+// O SOAA identifica o progresso por URL. A consulta e o envio usam a mesma chave.
+function lessonUrl(url, video) {
+  if (!video.videoId || !video.playlistId) return url;
+  const base = "https://www.youtube.com/watch?v=" + encodeURIComponent(video.videoId);
+  const index = Number(video.index);
+  return base + "&list=" + encodeURIComponent(video.playlistId) +
+    (Number.isInteger(index) && index > 0 ? "&index=" + index : "");
+}
+
+let dailyWrite = Promise.resolve();
+async function rememberLesson(payload, at) {
+  const { videoId, playlistId, subjectId, roadmapId, timestampCurrentSeconds: seconds } = payload;
+  if (!subjectId || !videoId || !Number.isFinite(seconds) || seconds <= 0) return;
+  const { dailyPoints = [] } = await browser.storage.local.get("dailyPoints");
+  const index = Number(payload.index) || null;
+  let occurrence;
+  if (playlistId && index) {
+    const { playlists = [] } = await browser.storage.local.get("playlists");
+    const videos = playlists.find(list => list.id === playlistId)?.videos;
+    if (videos?.[index - 1]?.id === videoId) {
+      occurrence = videos.slice(0, index).filter(v => v.id === videoId).length;
+    }
+  }
+  const same = p => p.videoId === videoId && p.playlistId === playlistId && (occurrence && p.occurrence ? p.occurrence === occurrence : p.index === index) &&
+    p.subjectId === subjectId && p.roadmapId === roadmapId && p.containerName === payload.containerName &&
+    new Date(p.at).toDateString() === new Date(at).toDateString();
+  if (dailyPoints.some(p => same(p) && p.at > at)) return;
+  const point = { videoId, playlistId, subjectId, roadmapId, seconds, index, occurrence, at,
+    title: payload.title, playlistTitle: payload.playlistTitle, total: payload.total,
+    durationSeconds: payload.durationSeconds, containerName: payload.containerName };
+  await browser.storage.local.set({ dailyPoints: [point, ...dailyPoints.filter(p => !same(p))].slice(0, 2000) });
+}
+
 async function studySend(type, payload, sender) {
   const { extensionDemoEnabled = false } = await browser.storage.local.get("extensionDemoEnabled");
+  const receivedAt = Date.now();
   if (extensionDemoEnabled) return { ok: true, demo: true };
   if (type === "soaa:study:associate") await saveLocalAssociation(payload);
   await saveLocalStopReason(payload);
@@ -89,24 +178,38 @@ async function studySend(type, payload, sender) {
   // Uma posição antiga reenviada após o próximo sucesso faria a leitura retroceder.
   const reading = type === "soaa:study:pdf-register" || type === "soaa:study:doc-progress";
   const source = payload?.sourceUrl || payload?.url;
-  const current = reading && source ? queued.filter(item =>
+  const progress = type === "soaa:study:progress";
+  if (progress) {
+    payload = { ...payload, urlVideo: lessonUrl(payload.urlVideo, payload) };
+    dailyWrite = dailyWrite.then(() => rememberLesson(payload, receivedAt)).catch(error => console.warn("Agenda SOAA", error));
+    await dailyWrite;
+  }
+  const current = progress ? queued.filter(item => item.endpoint !== endpoint ||
+    ["videoId", "playlistId", "index", "subjectId", "roadmapId", "containerName"].some(key =>
+      (item.payload?.[key] ?? null) !== (payload[key] ?? null))) : reading && source ? queued.filter(item =>
     item.endpoint !== endpoint || (item.payload?.sourceUrl || item.payload?.url) !== source ||
     ["subjectId", "courseId", "roadmapId", "roadmapNodeId"].some(key =>
       (item.payload?.[key] ?? null) !== (payload[key] ?? null))
   ) : queued;
+  let httpStatus = null;
   try {
     const { settings = {} } = await browser.storage.local.get("settings");
     if (!settings.soaaToken) throw new Error("Conecte a extensão ao SOAA nas opções usando o código temporário.");
     const response = await fetch(endpoint, {
       method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${settings.soaaToken}` }, body: JSON.stringify(payload)
     });
-    if (!response.ok) throw new Error(`SOAA HTTP ${response.status}`);
+    if (!response.ok) {
+      httpStatus = response.status;
+      throw new Error(`SOAA HTTP ${response.status}`);
+    }
     const responseData = await response.json().catch(() => ({}));
+    await recordCommSuccess();
     if (queued.length) await flushStudyQueue(current);
     return { ok: true, ...responseData };
   } catch (error) {
+    await recordCommError(`Envio ${commPath(endpoint)}`, endpoint, error, httpStatus);
     const queue = [...current, { endpoint, payload, createdAt: Date.now() }].slice(-500);
-        await browser.storage.local.set({ [queueKey]: queue });
+    await browser.storage.local.set({ [queueKey]: queue });
     browser.alarms.create("soaa-study-retry", { when: Date.now() + 1_000 });
     return { ok: false, queued: true, error: String(error.message || error) };
   }
@@ -117,20 +220,28 @@ async function flushStudyQueue(queue) {
   if (!settings.soaaToken) return;
   const now = Date.now();
   const remaining = [];
+  let sentAny = false;
   for (const item of queue) {
     if ((item.nextAttempt || 0) > now) { remaining.push(item); continue; }
+    let httpStatus = null;
     try {
       const response = await fetch(item.endpoint, {
         method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${settings.soaaToken}` }, body: JSON.stringify(item.payload)
       });
-      if (!response.ok) throw new Error(`SOAA HTTP ${response.status}`);
-    } catch {
+      if (!response.ok) {
+        httpStatus = response.status;
+        throw new Error(`SOAA HTTP ${response.status}`);
+      }
+      sentAny = true;
+    } catch (error) {
+      await recordCommError(`Reenvio ${commPath(item.endpoint)}`, item.endpoint, error, httpStatus);
       const attempts = (item.attempts || 0) + 1;
       const backoffMs = [1_000, 5_000, 30_000, 120_000][Math.min(attempts - 1, 3)];
       remaining.push({ ...item, attempts, nextAttempt: Date.now() + backoffMs });
     }
   }
   await browser.storage.local.set({ studyRetryQueue: remaining });
+  if (sentAny) await recordCommSuccess();
   if (remaining.length) {
     const nextAttempt = Math.min(...remaining.map((item) => item.nextAttempt));
     browser.alarms.create("soaa-study-retry", { when: Math.max(Date.now() + 1_000, nextAttempt) });
@@ -690,7 +801,8 @@ async function panelState(video = {}) {
     };
   }
   const query = new URLSearchParams({ videoId: video.videoId || "", playlistId: video.playlistId || "" });
-  const resume = new URLSearchParams({ url: video.url || "" });
+  const resume = new URLSearchParams({ url: lessonUrl(video.url || "", video) });
+  if (video.playlistId && video.videoId) resume.set("context", "playlist");
   const [status, subjectsResult, coursesResult, associationResult, resumeResult, focusResult] = await Promise.all([
     studyRequest(`${STUDY_API}/status`),
     studyRequest(`${STUDY_API}/subjects`),
@@ -819,8 +931,12 @@ browser.runtime.onMessage.addListener((message, sender) => {
     }).then(async (response) => {
       if (!response.ok) throw new Error(`SOAA HTTP ${response.status}`);
       const saved = await response.json();
+      await recordCommSuccess();
       return { ...saved, scrollY: saved.scrollPosition || 0 };
-    }).catch(() => ({ scrollY: 0, scrollPosition: 0 }));
+    }).catch(async (error) => {
+      await recordCommError("Retomada de documento", `${STUDY_API}/doc-progress`, error);
+      return { scrollY: 0, scrollPosition: 0 };
+    });
   }
   if (message?.type === "soaa:study:request") return studyRequest(message.url, message.options);
   if (message?.type === "soaa:study:associate" || message?.type === "soaa:study:progress" || message?.type === "soaa:study:note" || message?.type === "soaa:study:bookmark" || message?.type === "soaa:study:doc-progress" || message?.type === "soaa:study:pdf-register" || message?.type === "soaa:study:pdf-progress" || message?.type === "soaa:study:pdf-note") {

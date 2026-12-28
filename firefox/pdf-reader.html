@@ -26,12 +26,14 @@ header{position:sticky;top:0;z-index:10}
 <button id="recent-pdfs">PDFs recentes</button>
 <div class="side-heading"><h2>Caderno</h2><button id="bookmark" disabled aria-pressed="false" aria-label="Favoritar página" title="Favoritar página">☆</button></div>
 <div class="group"><button id="prev" aria-label="Página anterior" disabled>←</button>
-<span><input id="page" type="number" min="1" aria-label="Página" disabled> de <span id="total">—</span></span>
+<span><input id="page" type="number" min="1" aria-label="Posição no caderno" title="Posição no caderno" disabled> de <span id="total">—</span></span>
 <button id="next" aria-label="Próxima página" disabled>→</button>
 <button id="mark" disabled>Marcar leitura</button>
-</div><span id="origin-page">Página original</span>
+</div><span id="notebook-position" aria-live="polite">Posição no caderno: —</span>
+<span id="origin-page">Página original</span>
 <progress id="progress" value="0" max="1"></progress>
 <button id="add-page" disabled>＋ Adicionar página</button>
+<button id="add-page-start" disabled>Adicionar antes da página 1</button>
 <div id="sheet-actions">
 <div id="sheet-title-box" hidden><label for="sheet-title">Título da folha</label><input id="sheet-title" type="text" maxlength="150" placeholder="Resolução" disabled></div>
 <button id="move-page-up" disabled>Mover ↑</button>
@@ -41,6 +43,19 @@ header{position:sticky;top:0;z-index:10}
 </div>
 <div class="switch"><button id="all-pages" aria-pressed="true">Páginas</button><button id="saved-only" aria-pressed="false">Favoritas</button></div>
 <div id="page-list" aria-label="Lista de páginas">Abra um PDF para navegar.</div>
+<section id="search-panel">
+<h2>Buscar no PDF</h2>
+<div class="search-row"><input type="search" id="pdf-search-input" placeholder="Buscar no PDF" aria-label="Buscar no PDF" disabled><button id="search-go" disabled>Buscar</button></div>
+<div class="search-nav"><button id="search-prev" aria-label="Ocorrência anterior" disabled>↑</button><button id="search-next" aria-label="Próxima ocorrência" disabled>↓</button></div>
+<small id="search-status" role="status">Abra um PDF para buscar.</small>
+<div id="search-results" aria-label="Resultados da busca"></div>
+</section>
+<section id="excerpt-panel">
+<h2>Destacar texto</h2>
+<button id="save-excerpt" disabled>Destacar seleção</button>
+<small id="excerpt-state" role="status">Selecione um texto no PDF para destacar.</small>
+<div id="excerpt-list" aria-label="Trechos destacados"></div>
+</section>
 <section><label for="page-note" id="note-title">Nota da página</label>
 <textarea id="page-note" disabled maxlength="5000" placeholder="Escreva uma ideia ou dúvida…"></textarea>
 <div class="note-actions"><button id="save-note" disabled>Salvar nota</button><span id="note-state" role="status">Neste navegador</span></div>
@@ -48,7 +63,7 @@ header{position:sticky;top:0;z-index:10}
 <aside id="tools" aria-label="Ferramentas de desenho">
 <h2>Desenho</h2><div class="group">
 <button id="ink-toggle" aria-pressed="false" disabled>Anotar</button>
-<label for="ink-mode">Ferramenta<select id="ink-mode" aria-label="Tipo de caneta" disabled><option value="pen">Caneta</option><option value="highlighter">Marca-texto</option><option value="eraser">Borracha de traço</option></select></label>
+<label for="ink-mode">Ferramenta<select id="ink-mode" aria-label="Ferramenta de desenho" disabled><option value="pen">Caneta</option><option value="highlighter">Marca-texto</option><option value="line">Régua (linha reta)</option><option value="arrow">Seta</option><option value="rectangle">Retângulo</option><option value="ellipse">Elipse</option><option value="lasso">Laço</option><option value="eraser">Borracha parcial</option></select></label>
 <label for="ink-color">Cor<input id="ink-color" type="color" aria-label="Cor da tinta" value="#d23b52" disabled></label>
 <label>Espessura<select aria-label="Espessura" id="ink-width" disabled><option value="3">Fina</option><option value="6" selected>Média</option><option value="12">Grossa</option></select></label>
 <button id="pen-only" aria-pressed="false" title="Ignorar mouse e toque ao escrever">Só caneta</button>
@@ -73,6 +88,38 @@ header{position:sticky;top:0;z-index:10}
 <button id="export-sheet" disabled>Salvar página PNG</button>
 <button id="print-sheet" disabled>Imprimir página</button>
 </section>
+<section id="export-panel">
+<h2>Pasta dos arquivos editados</h2>
+<button id="pick-folder" disabled>Escolher pasta de destino</button>
+<button id="reset-folder" disabled>Usar Downloads</button>
+<small id="folder-state" role="status">Downloads do navegador</small>
+</section>
+<section id="annotated-export-panel">
+<h2>Exportar caderno</h2>
+<button id="export-pdf" disabled>Exportar PDF anotado</button>
+<small id="export-pdf-state" role="status">Abra um PDF para exportar o caderno.</small>
+</section>
+<section id="backup-panel">
+<h2>Backup do caderno</h2>
+<button id="export-backup" disabled>Exportar backup</button>
+<button id="import-backup">Restaurar backup</button>
+<input type="file" id="backup-file" accept=".json,application/json" hidden>
+<small id="backup-space" role="status">Espaço disponível: calculando…</small>
+<small id="backup-state" role="status"></small>
+</section>
+<section id="text-panel">
+<h2>Texto livre</h2>
+<button id="add-text" disabled>＋ Texto</button>
+<button id="edit-text" aria-pressed="false" disabled>Editar textos</button>
+<div id="text-edit" hidden>
+<label>Tamanho (%)<input id="text-size" type="number" min="1.5" max="12" step="0.5" value="3"></label>
+<label>Cor<input id="text-color" type="color" value="#302742" aria-label="Cor do texto"></label>
+<label>Largura<input id="text-width" type="range" min="15" max="90" step="5" value="40" aria-label="Largura do texto"></label>
+<button id="delete-text">Remover texto</button>
+<button id="text-undo">Desfazer texto</button>
+</div>
+<small id="text-state" role="status"></small>
+</section>
 <p id="status" role="status">Escolha um PDF para iniciar.</p>
 </aside>
 <dialog id="recent-dialog" aria-labelledby="recent-title">
@@ -90,7 +137,11 @@ header{position:sticky;top:0;z-index:10}
 <p>O arquivo permanece no computador. O SOAA recebe a identificação do documento e a posição de leitura.</p><button id="open-start">Escolher PDF</button></main>
 <div id="page-stage" hidden>
 <canvas id="sheet" aria-label="Página do PDF"></canvas>
+<canvas id="search-layer" aria-label="Destaques da busca"></canvas>
+<canvas id="excerpt-layer" aria-label="Trechos destacados da página"></canvas>
+<div id="pdf-text-layer" aria-label="Texto selecionável do PDF"></div>
 <canvas id="media-layer" aria-label="Imagens e papel da página"></canvas>
+<div id="text-layer" aria-label="Textos livres da página"></div>
 <canvas id="ink-overlay" aria-label="Camada para escrever nesta página"></canvas>
 </div>
 </div>
@@ -98,6 +149,13 @@ header{position:sticky;top:0;z-index:10}
 <script src="pdf-shelf.js"></script>
 <script src="pdf-recent.js"></script>
 <script src="pdf-media.js"></script>
+<script src="pdf-export.js"></script>
+<script src="pdf-text.js"></script>
+<script src="pdf-backup.js"></script>
+<script src="pdf-search.js"></script>
+<script src="pdf-excerpt.js"></script>
+<script src="pdf-annotated.js"></script>
+<script src="pdf-thumbnails.js"></script>
 <script src="pdf-notebook.js"></script>
 <script src="pdf-ink.js"></script>
 <script src="pdf-exam.js"></script>

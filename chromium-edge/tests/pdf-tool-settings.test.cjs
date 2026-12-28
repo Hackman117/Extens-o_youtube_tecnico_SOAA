@@ -17,6 +17,8 @@ test("preferências PDF normalizam ferramenta e cor e isolam o modo demo", async
   }};
   const key = settings.storageKey("arquivo-a");
   assert.deepEqual({...settings.normalize({mode:"highlighter",color:"#00AAEE"})},{mode:"highlighter",color:"#00aaee"});
+  assert.deepEqual({...settings.normalize({mode:"rectangle",color:"#123456"})},{mode:"rectangle",color:"#123456"});
+  assert.deepEqual({...settings.normalize({mode:"lasso",color:"#123456"})},{mode:"lasso",color:"#123456"});
   assert.deepEqual({...settings.normalize({mode:"unknown",color:"red"})},{mode:"pen",color:"#d23b52"});
   assert.equal(key,"pdf-tool-preferences:arquivo-a");
   assert.equal(await settings.save(storage,"arquivo-a",{mode:"highlighter",color:"#00aaee"},false,session),"saved");

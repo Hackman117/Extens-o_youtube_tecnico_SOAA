@@ -1020,3 +1020,22 @@ describe("background Firefox — lacunas de branch (otaia)", () => {
     assert.equal(runtime.requests.length, 0, "sem token nem API key não se chama o Google");
   });
 });
+
+it("mantém ocorrências, ignora zero e substitui o ponto pendente da mesma aula",async()=>{
+  const runtime=loadBackground({state:{assoc_by_video:{abc:{subjectId:3}}}});
+  for(const [index,seconds] of [[64,730],[64,750],[65,22],[null,180],[null,0]]){
+    await send(runtime,{type:"soaa:study:progress",payload:{videoId:"abc",playlistId:index?"PL":null,index,timestampCurrentSeconds:seconds}});
+  }
+  assert.deepEqual(Array.from(runtime.state.dailyPoints,p=>p.seconds),[180,22,750]);
+  assert.equal(runtime.state.studyRetryQueue.length,3);
+});
+
+it("separa no SOAA o vídeo avulso da ocorrência na playlist",async()=>{
+  const urlVideo="https://www.youtube.com/watch?v=abc";
+  const runtime=loadBackground({state:{assoc_by_video:{abc:{subjectId:4}},playlists:[{id:"PL",videos:[{id:"abc"},{id:"abc"}]}]}});
+  for(const index of [1,2,null]){
+    await send(runtime,{type:"soaa:study:progress",payload:{urlVideo,videoId:"abc",playlistId:index?"PL":null,index,timestampCurrentSeconds:30}});
+  }
+  assert.deepEqual(Array.from(runtime.state.studyRetryQueue,x=>x.payload.urlVideo),[urlVideo+"&list=PL&index=1",urlVideo+"&list=PL&index=2",urlVideo]);
+  assert.equal(runtime.state.dailyPoints[1].occurrence,2);
+});

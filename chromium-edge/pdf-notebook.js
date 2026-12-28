@@ -8,7 +8,7 @@
   const save = el("save-note");
   const state = el("note-state");
   const memory = new Map();
-  let page, sequence, total, key, demo, jump, filtered = false, busy = false;
+  let page, sequence, total, key, demo, jump, filtered = false, busy = false, currentBook = null;
   let entries = {}, revision = 0;
   const ref = n => sequence?.[n-1]?.id || sequence?.[n-1]?.page;
   const dirty = () => note.value !== (entries[ref(page)]?.note || "");
@@ -44,6 +44,7 @@
     bookmark.textContent = entries[ref(page)]?.star ? "★" : "☆";
     bookmark.setAttribute("aria-pressed", String(!!entries[ref(page)]?.star));
     el("note-title").textContent = "Nota da página " + page;
+    el("notebook-position").textContent = "Posição no caderno: " + page + " de " + total;
     el("all-pages").setAttribute("aria-pressed", String(!filtered));
     el("saved-only").setAttribute("aria-pressed", String(filtered));
     const list = el("page-list");
@@ -54,7 +55,7 @@
       const n = (counters.get(row.afterPage) || 0) + 1;
       counters.set(row.afterPage,n);
       const label = row.title && row.title !== "Resolução" && row.title !== "Folha de resposta" ? row.title : "Extra " + n;
-      return row.afterPage + " · " + label;
+      return (row.afterPage === 0 ? "Início" : row.afterPage) + " · " + label;
     });
     const origin = el("origin-page");
     origin.classList.toggle("extra",!!sequence[page-1].id);
@@ -83,6 +84,7 @@
       fragment.append(row);
     }
     list.append(fragment);
+    globalThis.pdfThumbnails?.sync?.(currentBook, list);
     const selected = list.querySelector("[aria-current]");
     if (selected) list.scrollTop = selected.offsetTop - list.offsetTop - list.clientHeight / 2;
   }
@@ -127,7 +129,7 @@
       state.textContent = demo ? "Só nesta sessão" : dirty() ? "Nota não salva" :
         star ? "Favoritos salvos" : item.note ? "Nota salva" : "Nota removida";
     } catch {
-      state.textContent = "Falha ao salvar. Tente novamente.";
+      state.textContent = "Não foi possível salvar a nota. O texto continua aqui; tente novamente.";
     } finally { lock(false); }
   }
   bookmark.onclick = () => persist(true);
@@ -137,18 +139,20 @@
   });
   function refresh(book) {
     if (!page || !book) return;
+    currentBook = book;
     sequence = book.sequence;
     total = sequence.length;
     render();
   }
   globalThis.pdfNotebook = {
-    leave: () => !busy && pdfMedia.canLeave() && (!dirty() || confirm("Descartar nota não salva?")),
+    leave: () => !busy && pdfMedia.canLeave() && (globalThis.pdfText?.canLeave?.() ?? true) && (!dirty() || confirm("Descartar nota não salva?")),
     refresh,
     async open(book, number, navigate) {
       const token = ++revision;
       lock(true);
       note.value = "";
       await pdfMedia.open(book,number);
+      await globalThis.pdfText?.open?.(book,number);
       await pdfRecent.track(book, number);
       const id = "pdf-notebook:" + book.key.slice(9);
       try {
@@ -159,6 +163,7 @@
         demo = !!data.extensionDemoEnabled;
         page = number;
         jump = navigate;
+        currentBook = book;
         sequence = book.sequence;
         total = sequence.length;
         entries = (demo ? memory.get(key) : data[key]) || {};
@@ -167,6 +172,7 @@
         render();
         lock(false);
       } catch {
+        currentBook = null;
         page = null;
         busy = false;
         entries = {};

@@ -221,3 +221,29 @@ test("seleção no DOM, anúncios, demo, navegação e leitura indisponível",as
  nav("/feed");nav("/feed");fire("pause");
  w.dispatchEvent(new w.Event("pagehide"));
 });
+
+test("lê o total da playlist sem concatenar a cópia oculta do contador",async t=>{
+ const state={};
+ const markup='<div id="movie_player"><video class="html5-main-video"></video></div><ytd-playlist-panel-renderer><div id="publisher-container"><yt-formatted-string class="byline-title">Mecatrônica &amp; Robótica</yt-formatted-string><span class="index-message" hidden="">22 / 629</span><yt-formatted-string class="index-message">22 / 629</yt-formatted-string></div><ytd-playlist-panel-video-renderer selected><a href="/watch?v=A"><span id="index">▶</span></a></ytd-playlist-panel-video-renderer></ytd-playlist-panel-renderer>';
+ const w=load(t,markup,"https://www.youtube.com/watch?v=A&list=P",state);
+ w.runScript("content-youtube-panel.js");
+ w.runScript("track-watch.js");await flush();
+ const q=id=>w.document.getElementById("soaa-study-panel-root").shadowRoot.querySelector("[data-tmc-"+id+"]");
+ assert.equal(q("position").textContent,"Aula 22 de 629");
+});
+
+test("usa o tamanho da playlist salva quando o contador não está na página",async t=>{
+ const state={playlists:[{id:"P",videos:[{id:"A"},{id:"B"}]}]};
+ const w=load(t,'<div id="movie_player"><video class="html5-main-video"></video></div><ytd-playlist-panel-renderer><div id="publisher-container"><yt-formatted-string>Sem contador</yt-formatted-string></div></ytd-playlist-panel-renderer>',
+   "https://www.youtube.com/watch?v=A&list=P",state);
+ w.runScript("content-youtube-panel.js");
+ w.runScript("track-watch.js");await flush();
+ const q=id=>w.document.getElementById("soaa-study-panel-root").shadowRoot.querySelector("[data-tmc-"+id+"]");
+ assert.equal(q("position").textContent,"Aula 1 de 2");
+ const empty=load(t,'<div id="movie_player"><video class="html5-main-video"></video></div>',
+   "https://www.youtube.com/watch?v=A&list=Q",{});
+ empty.runScript("content-youtube-panel.js");
+ empty.runScript("track-watch.js");await flush();
+ const other=id=>empty.document.getElementById("soaa-study-panel-root").shadowRoot.querySelector("[data-tmc-"+id+"]");
+ assert.equal(other("position").textContent,"Playlist");
+});

@@ -9,6 +9,7 @@ const status = text => { el("status").textContent = text; };
 let book, current = 0, pending = false;
 let queue = Promise.resolve();
 let inkStrokes = [];
+let lassoSelection = [];
 let activeStroke = null;
 let inkEnabled = false;
 let inkDirty = false;
@@ -21,7 +22,8 @@ function inkControls() {
   el("ink-undo").disabled = locked || !undo.length;
   el("ink-redo").disabled = locked || !redo.length;
 }
-function changeInk(next) {
+function changeInk(next, keepSelection = false) {
+  if (!keepSelection) lassoSelection = [];
   if (next !== inkStrokes) {
     undo.push(inkStrokes);
     if (undo.length > 30) undo.shift();
@@ -33,6 +35,7 @@ function changeInk(next) {
 }
 function restoreInk(from, to) {
   if (!from.length || activeStroke || pending) return;
+  lassoSelection = [];
   to.push(inkStrokes);
   inkStrokes = from.pop();
   inkDirty = true;
@@ -50,7 +53,7 @@ function controls(locked) {
   pending = locked;
   inkControls();
   el("choose").disabled = locked;
-  el("add-page").disabled = locked || !book || !current || !book.pagesReady;
+  el("add-page").disabled = el("add-page-start").disabled = locked || !book || !current || !book.pagesReady;
   el("prev").disabled = locked || current <= 1;
   el("next").disabled = locked || !book || current >= book.sequence.length;
   el("page").disabled = el("mark").disabled = locked || !book;
@@ -67,6 +70,12 @@ function controls(locked) {
   el("sheet-title-box").hidden = !answer;
   el("sheet-title").disabled = locked || !answer;
   el("restore-page").disabled = !canSheets || !removedSheets.has(book.key);
+  globalThis.pdfBackup?.refresh?.();
+  globalThis.pdfAnnotated?.refresh?.(locked);
+}
+
+function sheetOrigin(row) {
+  return row.afterPage === 0 ? "antes da página 1" : "PDF " + row.afterPage;
 }
 
 function currentInkKey(page = current) {
@@ -87,6 +96,7 @@ async function loadInk(page) {
 function paintInk() {
   inkControls();
   ink.drawPdfInk(el("ink-overlay"), inkStrokes);
+  if (lassoSelection.length) ink.drawSelection(el("ink-overlay"), inkStrokes, lassoSelection);
   el("ink-clear").disabled = pending || !book || inkStrokes.length === 0;
   el("ink-save").disabled = pending || !book || !inkDirty;
 }
@@ -108,6 +118,15 @@ function sample(event) {
   const canvas = el("ink-overlay");
   if (a.mode === "eraser") {
     a.preview = ink.eraseAt(a.preview, point, canvas.height / canvas.width, a.size * 2);
+  } else if (a.mode === "lasso") {
+    if (a.points.length >= 500) a.points = a.points.filter((_, i) => i % 2 === 0);
+    a.points.push(point);
+  } else if (a.mode === "move") {
+    if (!a.origin) a.origin = point;
+    a.preview = ink.translateStrokes(a.original, a.indexes, point[0] - a.origin[0], point[1] - a.origin[1]);
+  } else if (ink.isShapeMode(a.mode)) {
+    if (!a.origin) a.origin = point;
+    a.points = ink.shapePoints(a.mode, a.origin, point, canvas.height / canvas.width);
   } else {
     if (a.mode === "pen" && event.pointerType === "pen") {
       point.push(event.pressure > 0 ? event.pressure : 0.5);
@@ -118,6 +137,16 @@ function sample(event) {
 }
 function previewInk() {
   const a = activeStroke;
+  if (a.mode === "lasso") {
+    ink.drawPdfInk(el("ink-overlay"), inkStrokes);
+    ink.drawSelection(el("ink-overlay"), inkStrokes, [], a.points);
+    return;
+  }
+  if (a.mode === "move") {
+    ink.drawPdfInk(el("ink-overlay"), a.preview);
+    ink.drawSelection(el("ink-overlay"), a.preview, a.indexes);
+    return;
+  }
   ink.drawPdfInk(el("ink-overlay"), a.mode === "eraser" ? a.preview : [...inkStrokes, a]);
 }
 el("pen-only").onclick = () => {
@@ -130,11 +159,23 @@ function startInk(event) {
   if (!book || !inkEnabled || pending || activeStroke || event.isPrimary === false) return;
   const rubber = event.pointerType === "pen" && (event.button === 5 || !!(event.buttons & 32));
   if (!rubber && event.button !== undefined && event.button !== 0) return;
-  const mode = rubber ? "eraser" : el("ink-mode").value;
-  if (mode !== "eraser" && inkStrokes.length >= 100) return status("Limite de 100 traços. Apague um traço para continuar.");
+  const requested = rubber ? "eraser" : el("ink-mode").value;
+  let moving = false;
+  if (requested === "lasso" && lassoSelection.length) {
+    const start = inkPoint(event);
+    const bounds = ink.selectionBounds(inkStrokes, lassoSelection);
+    if (bounds) {
+      const tolerance = 12;
+      moving = start[0] >= bounds[0] - tolerance && start[0] <= bounds[2] + tolerance &&
+        start[1] >= bounds[1] - tolerance && start[1] <= bounds[3] + tolerance;
+    }
+  }
+  const mode = moving ? "move" : requested;
+  if (!["eraser","lasso","move"].includes(mode) && inkStrokes.length >= 100) return status("Limite de 100 traços. Apague um traço para continuar.");
   const size = Number(el("ink-width").value);
   activeStroke = { id: event.pointerId, mode, size, preview: inkStrokes, color: el("ink-color").value,
-    width: size / (mode === "highlighter" ? 150 : 1000), points: [] };
+    width: size / (mode === "highlighter" ? 150 : 1000), points: [],
+    original: inkStrokes, indexes: lassoSelection.slice() };
   try { el("ink-overlay").setPointerCapture?.(event.pointerId); } catch { /* Evento sintético. */ }
   event.preventDefault();
   sample(event);
@@ -152,6 +193,19 @@ function endInk(event) {
   if (!a || event.pointerId !== a.id) return;
   activeStroke = null;
   if (event.type === "pointercancel") return paintInk();
+  if (a.mode === "lasso") {
+    lassoSelection = ink.selectStrokes(inkStrokes, a.points);
+    paintInk();
+    status(lassoSelection.length ? lassoSelection.length + (lassoSelection.length === 1 ? " traço selecionado. Arraste dentro da seleção para mover." : " traços selecionados. Arraste dentro da seleção para mover.") : "Nenhum traço dentro do laço.");
+    return;
+  }
+  if (a.mode === "move") {
+    if (a.preview !== a.original) {
+      changeInk(a.preview, true);
+      status("Seleção movida. Salve a anotação para manter a alteração.");
+    } else paintInk();
+    return;
+  }
   changeInk(a.mode === "eraser" ? a.preview : [...inkStrokes, ...ink.normalizePdfInkStrokes([a])]);
 }
 
@@ -231,7 +285,7 @@ function save() {
     if (reply?.unavailable) return report(prefix + " · salva neste navegador. Serviço da extensão indisponível. Para reenviar, clique em Marcar leitura.");
     report(prefix + (reply?.queued ? " · salva neste navegador, aguardando o SOAA."
       : reply?.ok && !reply.demo ? " · sincronizada com o SOAA." : " · salva apenas neste navegador."));
-  }).catch(() => report("Não foi possível confirmar o envio. Tente marcar a leitura novamente."));
+  }).catch(() => report("Não foi possível salvar a página neste navegador. Tente marcar a leitura novamente."));
 }
 
 async function show(page, record=true, confirmed=false) {
@@ -243,9 +297,10 @@ async function show(page, record=true, confirmed=false) {
   if (!confirmed && !leaveInk()) { el('page').value = current; return; }
   const item = book;
   controls(true);
+  globalThis.pdfExcerpt?.close?.();
   try {
     const source = item.sequence[page-1];
-    const pdfPage = await book.doc.getPage(source.page || source.afterPage);
+    const pdfPage = await book.doc.getPage(source.page || source.afterPage || 1);
     const base = pdfPage.getViewport({scale:1});
     const scale = Math.min(2.5, 1800/base.width, 3000/base.height);
     const viewport = pdfPage.getViewport({scale});
@@ -260,6 +315,12 @@ async function show(page, record=true, confirmed=false) {
       ctx.fillStyle = "#fff";
       ctx.fillRect(0,0,canvas.width,canvas.height);
     } else await pdfPage.render({canvas,canvasContext:canvas.getContext("2d"),viewport}).promise;
+    el("search-layer").width = canvas.width;
+    el("search-layer").height = canvas.height;
+    el("excerpt-layer").width = canvas.width;
+    el("excerpt-layer").height = canvas.height;
+    await globalThis.pdfSearch?.sync?.(item, page, pdfPage, viewport);
+    await globalThis.pdfExcerpt?.open?.(item, page, pdfPage, viewport);
     pdfPage.cleanup();
     el("sheet").replaceWith(canvas);
     el("page-stage").hidden = false;
@@ -271,11 +332,13 @@ async function show(page, record=true, confirmed=false) {
     current = page;
     globalThis.pdfExamUi?.sync(item, page);
     el("sheet-title").value = source.id ? source.title : "";
-    el("origin-page").textContent = source.id ? source.title + " · PDF " + source.afterPage : "PDF " + source.page + " de " + item.doc.numPages;
+    el("origin-page").textContent = source.id ? source.title + " · " + sheetOrigin(source) : "PDF " + source.page + " de " + item.doc.numPages;
+    el("notebook-position").textContent = "Posição no caderno: " + page + " de " + item.sequence.length;
     el("page").value = page;
     el("progress").value = page;
     window.scrollTo(0,0);
     undo.length = redo.length = 0;
+    lassoSelection = [];
     try { inkStrokes = item === book ? await loadInk(page) : []; } catch { inkStrokes = []; }
     inkDirty = false;
     paintInk();
@@ -287,6 +350,27 @@ async function show(page, record=true, confirmed=false) {
     el("page").value = current || "";
     status("Não foi possível exibir a página. A posição anterior foi preservada.");
   } finally { controls(false); }
+}
+
+function destroyDocument(doc) {
+  const target = typeof doc?.destroy === "function" ? doc : doc?.loadingTask;
+  if (typeof target?.destroy === "function") void Promise.resolve().then(() => target.destroy()).catch(() => {});
+}
+
+async function reloadAfterRestore() {
+  if (!book?.pagesReady) return;
+  const item = book;
+  if (globalThis.SoaaPdfPages && item.insertKey) {
+    const state = await browser.storage.local.get(item.insertKey);
+    item.sequence = SoaaPdfPages.buildPdfPageSequence(item.doc.numPages, state[item.insertKey]);
+  }
+  el("page").max = el("progress").max = el("total").textContent = item.sequence.length;
+  const stored = await browser.storage.local.get(item.key);
+  const indexed = globalThis.SoaaPdfPages.sequenceIndexForPdfPage(item.sequence, stored[item.key]);
+  const target = indexed || Math.min(current, item.sequence.length);
+  controls(false);
+  await show(target, false, true);
+  status("Caderno restaurado a partir do backup.");
 }
 
 async function openPdf(buffer, name, url, initial) {
@@ -319,9 +403,10 @@ async function openPdf(buffer, name, url, initial) {
     } catch { book.pagesReady = false; }
   }
   current = 0;
-  if (previous) void previous.doc.destroy();
+  if (previous) destroyDocument(previous.doc);
   el("page-stage").hidden = true;
   inkStrokes = [];
+  lassoSelection = [];
   inkDirty = false;
   activeStroke = null;
   el("intro").hidden = true;
@@ -332,26 +417,29 @@ async function openPdf(buffer, name, url, initial) {
   await show(book.sequence.findIndex(row=>row.page === physical)+1,false);
 }
 
-el("add-page").onclick = async () => {
+async function addSheet(atStart) {
   if (!book?.pagesReady || pending || !leaveInk()) return;
   if (book.sequence.length - book.doc.numPages >= 100) return status("Limite de 100 folhas adicionais por PDF.");
   controls(true);
   try {
     const row = book.sequence[current-1];
-    const answer = {kind:"answer",id:crypto.randomUUID(),afterPage:row.page || row.afterPage,title:"Resolução"};
+    const afterPage = atStart ? 0 : row.page || row.afterPage;
+    const answer = {kind:"answer",id:crypto.randomUUID(),afterPage,title:"Resolução"};
     const sequence = book.sequence.slice();
-    sequence.splice(current,0,answer);
+    sequence.splice(atStart ? 0 : current,0,answer);
     const data = await browser.storage.local.get("extensionDemoEnabled");
     if (!!data.extensionDemoEnabled !== book.demo) return status("O modo de estudo mudou. Reabra o documento.");
     if (!book.demo) await browser.storage.local.set({[book.insertKey]:sequence.filter(r=>r.id)});
     book.sequence = sequence;
     el("page").max = el("progress").max = el("total").textContent = sequence.length;
     controls(false);
-    await show(current+1,true,true);
+    await show(atStart ? 1 : current+1,true,true);
   } catch {
     status("Não foi possível inserir a folha. Verifique o armazenamento local.");
   } finally { controls(false); }
 }
+el("add-page").onclick = () => addSheet(false);
+el("add-page-start").onclick = () => addSheet(true);
 
 async function saveSheetTitle() {
   if (!book?.pagesReady || pending) return;
@@ -368,7 +456,7 @@ async function saveSheetTitle() {
     const sequence = SoaaPdfPages.buildPdfPageSequence(item.doc.numPages, renamed);
     item.sequence = sequence;
     el("sheet-title").value = title;
-    el("origin-page").textContent = title + " · PDF " + row.afterPage;
+    el("origin-page").textContent = title + " · " + sheetOrigin(row);
     globalThis.pdfNotebook?.refresh?.(item);
     status(item.demo ? "Título da folha atualizado só nesta sessão." : "Título da folha atualizado.");
   } catch {
@@ -458,12 +546,19 @@ function failed() {
   controls(false);
   status("Escolha o PDF no computador. Verifique se o arquivo está disponível localmente e se a senha está correta.");
 }
+globalThis.pdfBackup?.connect?.({ getBook: () => book, reload: reloadAfterRestore });
+globalThis.pdfAnnotated?.connect?.({
+  getBook: () => book,
+  hasUnsavedInk: () => inkDirty || !!activeStroke,
+  save: (blob, name) => globalThis.pdfExport?.save?.(blob, name) ?? Promise.resolve("download")
+});
 globalThis.pdfRecent?.connect(async (buffer,name,page) => {
   if (pending || !leaveInk()) return;
   try {
     await openPdf(buffer,name,undefined,page);
   } catch { failed(); }
 });
+globalThis.pdfSearch?.connect(page => show(page));
 el("choose").onclick = () => el("file").click();
 el("file").onchange = async event => {
   const file = event.target.files[0];
@@ -486,7 +581,7 @@ el("ink-toggle").onclick = () => {
   el("ink-overlay").classList.toggle("active", inkEnabled);
   status(inkEnabled ? "Caneta ativada. Escreva sobre a página e depois salve a anotação." : "Caneta desativada.");
 };
-el("ink-mode").onchange = () => { void saveToolPreferences(); };
+el("ink-mode").onchange = () => { lassoSelection = []; paintInk(); void saveToolPreferences(); };
 el("ink-color").onchange = () => { void saveToolPreferences(); };
 el("ink-undo").onclick = () => restoreInk(undo, redo);
 el("ink-redo").onclick = () => restoreInk(redo, undo);

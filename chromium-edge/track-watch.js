@@ -8,11 +8,20 @@
   const fmt=s=>[Math.floor(s/3600),Math.floor(s%3600/60),Math.floor(s%60)]
     .slice(s>=3600?0:1).map(n=>String(n).padStart(2,"0")).join(":");
   const q=name=>root()?.querySelector("[data-tmc-"+name+"]");
+  function playlistCounter(container){
+    const selectors=[".index-message","#playlist-count","#publisher-container #stats","#byline","#publisher-container"];
+    for(const selector of selectors){
+      for(const el of container?.querySelectorAll(selector) || []){
+        const match=String(el.textContent).trim().match(/^(\d+)\s*\/\s*([\d.,]+)$/);
+        if(match)return match;
+      }
+    }
+    return null;
+  }
   function position(s){
     if(!s.list)return "";
     const container=document.querySelector("ytd-playlist-panel-renderer");
-    const count=Array.from(container?.querySelectorAll("#publisher-container,#byline,#playlist-count,#publisher-container #stats,.index-message") || [])
-      .map(el=>el.textContent.match(/(\d+)\s*\/\s*([\d.,]+)/)).find(Boolean);
+    const count=playlistCounter(container);
     const selected=container?.querySelector("ytd-playlist-panel-video-renderer[selected]");
     const rowId=selected?.querySelector('a[href*="watch"]')?.href;
     const matches=!rowId || new URL(rowId,location.href).searchParams.get("v")===s.id;

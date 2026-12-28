@@ -105,7 +105,30 @@
   async function savePlaylists(records) {
     const current = await getPlaylists();
     const map = new Map(current.map((record) => [record.id, record]));
-    for (const record of records) map.set(record.id, record);
+    for (const record of records) {
+      const previous = map.get(record.id);
+      if (!previous?.videos || !record.videos || previous.silo !== record.silo) {
+        map.set(record.id, record);
+        continue;
+      }
+      // A enésima ocorrência de cada ID conserva o próprio histórico.
+      const remaining = new Map();
+      for (const old of [...previous.videos, ...(previous.archivedVideos || [])]) {
+        if (!old.id) continue;
+        if (!remaining.has(old.id)) remaining.set(old.id, []);
+        remaining.get(old.id).push(old);
+      }
+      const videos = record.videos.map(video => {
+        const old = remaining.get(video.id)?.shift();
+        if (!old) return video;
+        return { ...video, watched: video.watched || old.watched,
+          watchedSeconds: Math.max(num(video.watchedSeconds), num(old.watchedSeconds)),
+          progressPercent: Math.max(num(video.progressPercent), num(old.progressPercent)) };
+      });
+      const watched = videos.filter(video => video.watched).length;
+      map.set(record.id, { ...record, videos, archivedVideos: [...remaining.values()].flat(),
+        totals: { ...record.totals, watched } });
+    }
     const next = [...map.values()].sort((a, b) => (a.title > b.title ? 1 : -1));
     await browser.storage.local.set({ playlists: next });
     return next;
@@ -120,7 +143,7 @@
   async function clearAll() {
     const keys = Object.keys(await browser.storage.local.get(null));
     const points = keys.filter(key => key.startsWith("tmc-point:"));
-    await browser.storage.local.remove(["playlists", "watch", "history", "lastCapture", ...points]);
+    await browser.storage.local.remove(["playlists", "watch", "history", "lastCapture", "dailyPoints", "dailyHidden", ...points]);
   }
 
   async function getHistory() {

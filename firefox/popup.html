@@ -9,7 +9,7 @@
     <header class="popup-header">
       <div class="header-top">
       <div class="brand"><span class="dot"></span><strong>YouTube Técnico</strong><span class="arrow">→</span><strong>SOAA</strong></div>
-      <div id="connection-indicator" class="connection-indicator" data-state="checking" role="status" aria-live="polite"><i aria-hidden="true"></i><span>Verificando conexão</span></div>
+      <button id="connection-indicator" class="connection-indicator" type="button" data-state="checking" aria-expanded="false" aria-controls="connection-diagnostics" title="Ver erros de conexão com o SOAA"><i aria-hidden="true"></i><span aria-live="polite">Verificando conexão</span></button>
       </div>
       <div class="header-tools"><p id="page-kind" class="muted small">Lendo a página…</p><button id="toggle-demo" class="demo-toggle" aria-pressed="false">Modo demo</button></div>
       <nav class="popup-tabs" role="tablist" aria-label="Seções da extensão">
@@ -20,6 +20,21 @@
     </header>
 
     <main>
+      <section id="connection-diagnostics" class="connection-diagnostics" aria-label="Diagnóstico da conexão com o SOAA" hidden>
+        <div class="diagnostics-head">
+          <strong>Diagnóstico da conexão</strong>
+          <button id="connection-log-refresh" class="ghost small" type="button">Testar agora</button>
+          <button id="connection-log-clear" class="ghost small" type="button">Limpar erros</button>
+        </div>
+        <dl class="diagnostics-summary">
+          <div><dt>Pareamento</dt><dd id="connection-token-state">—</dd></div>
+          <div><dt>Último contato</dt><dd id="connection-last-ok">—</dd></div>
+          <div><dt>Fila pendente</dt><dd id="connection-queue">—</dd></div>
+        </dl>
+        <p id="connection-diagnostics-message" class="diagnostics-message muted small" role="status" aria-live="polite"></p>
+        <ol id="connection-log-list" class="connection-log-list"></ol>
+        <p id="connection-log-empty" class="muted small">Nenhum erro de comunicação registrado.</p>
+      </section>
       <section id="extension-demo" class="demo-panel" hidden>
         <div class="demo-intro"><span class="demo-kicker">AMBIENTE SIMULADO</span><h1>Teste a sinergia do SOAA</h1><p>Use curso, matéria, aula, anotações e foco sem enviar nada ao YouTube ou ao banco real do SOAA.</p></div>
         <label class="field">Curso / trilha<select id="demo-course"></select></label>

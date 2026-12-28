@@ -19,6 +19,7 @@ function createPopup({
   tabCreateError = null,
   tabsQueryErrors = [],
   storageGetErrors = [],
+  storageRemoveError = null,
   tabsCreateUnavailable = false,
   scriptingUnavailable = false,
   scriptResults = [],
@@ -47,7 +48,14 @@ function createPopup({
             throw new Error("falha de leitura local");
           }
           if (typeof keys === "string") return { [keys]: storage[keys] };
-          if (Array.isArray(keys)) return Object.fromEntries(keys.map((key) => [key, storage[key]]));
+          if (Array.isArray(keys)) {
+            const failed = keys.find((key) => storageGetErrors.includes(key));
+            if (failed) {
+              storageGetErrors.splice(storageGetErrors.indexOf(failed), 1);
+              throw new Error("falha de leitura local");
+            }
+            return Object.fromEntries(keys.map((key) => [key, storage[key]]));
+          }
           return { ...storage };
         },
         async set(patch) {
@@ -56,7 +64,10 @@ function createPopup({
             for (const fn of listeners) fn({ [key]: { oldValue, newValue } }, "local");
           }
         },
-        async remove(keys) { for (const key of keys) delete storage[key]; }
+        async remove(keys) {
+          if (storageRemoveError) throw storageRemoveError;
+          for (const key of [].concat(keys)) delete storage[key];
+        }
       },
       onChanged: { addListener(fn) { listeners.push(fn); } }
     },
@@ -1383,5 +1394,127 @@ describe(`popup da extensão ${path.basename(root).includes("chromium") ? "Chrom
     assert.deepEqual(Array.from(page.scripts[0].files), ["content-docs.js", "content-pdf.js"]);
     assert.equal(el("enable-current-site").textContent, "Acompanhamento ativado neste site");
     assert.equal(el("enable-current-site").disabled, false);
+  });
+
+  it("abre o diagnóstico da conexão pelo indicador e lista os erros registrados", async () => {
+    createPopup({
+      state: {
+        settings: { soaaToken: "token-secreto" },
+        studyRetryQueue: [{ id: 1 }, { id: 2 }],
+        soaaCommStatus: { lastOkAt: Date.UTC(2026, 0, 1, 15, 0, 0) },
+        soaaCommLog: [
+          { at: Date.UTC(2026, 0, 1, 15, 5, 0), operation: "Consulta status", endpoint: "http://127.0.0.1:3333/api/extension/status", status: 503, message: "SOAA HTTP 503", count: 2 },
+          { at: 0, operation: "", endpoint: "", status: null, message: "", count: 1 },
+          null,
+          "corrompido"
+        ]
+      },
+      api: studyApi
+    });
+    await settle();
+    assert.equal(el("connection-diagnostics").hidden, true);
+    assert.equal(el("connection-indicator").getAttribute("aria-expanded"), "false");
+    el("connection-indicator").click();
+    await settle();
+    assert.equal(el("connection-diagnostics").hidden, false);
+    assert.equal(el("connection-indicator").getAttribute("aria-expanded"), "true");
+    assert.equal(el("connection-token-state").textContent, "Token configurado");
+    assert.match(el("connection-last-ok").textContent, /\d{2}\/\d{2}\/\d{4}/);
+    assert.equal(el("connection-queue").textContent, "2 envio(s) na fila");
+    assert.equal(el("connection-log-empty").hidden, true);
+    const items = [...el("connection-log-list").children];
+    assert.equal(items.length, 2);
+    assert.match(items[0].querySelector("strong").textContent, /Consulta status/);
+    assert.match(items[0].querySelector(".connection-log-head span").textContent, /2x/);
+    assert.match(items[0].querySelector("p").textContent, /SOAA HTTP 503/);
+    assert.equal(items[0].querySelector("code").textContent, "http://127.0.0.1:3333/api/extension/status");
+    assert.equal(items[1].querySelector("strong").textContent, "Comunicação com SOAA");
+    assert.doesNotMatch(items[1].querySelector(".connection-log-head span").textContent, /x/);
+    assert.equal(items[1].querySelector("p").textContent, "Falha sem detalhes.");
+    assert.equal(items[1].querySelector("code"), null);
+    assert.equal(el("connection-diagnostics-message").textContent, "");
+    el("connection-indicator").click();
+    assert.equal(el("connection-diagnostics").hidden, true);
+    assert.equal(el("connection-indicator").getAttribute("aria-expanded"), "false");
+  });
+
+  it("mostra diagnóstico sem pareamento, sem erros e com fila ou histórico malformados", async () => {
+    createPopup({ state: { studyRetryQueue: "corrompida", soaaCommLog: "corrompido" }, api: studyApi });
+    await settle();
+    el("connection-indicator").click();
+    await settle();
+    assert.equal(el("connection-token-state").textContent, "Sem token · conecte nas Opções");
+    assert.equal(el("connection-last-ok").textContent, "Nenhum contato registrado");
+    assert.equal(el("connection-queue").textContent, "0 envio(s) na fila");
+    assert.equal(el("connection-log-empty").hidden, false);
+    assert.equal(el("connection-log-list").children.length, 0);
+  });
+
+  it("atualiza o diagnóstico ao testar a conexão e limpa o histórico local", async () => {
+    let online = false;
+    const api = { ...studyApi, status: () => online ? studyApi.status : new Error("offline") };
+    const app = createPopup({
+      state: {
+        settings: { soaaToken: "abc" },
+        studyRetryQueue: [{ id: 1 }],
+        soaaCommLog: [{ at: 10, operation: "Consulta status", endpoint: "http://127.0.0.1:3333/api/extension/status", status: null, message: "offline", count: 1 }]
+      },
+      api
+    });
+    await settle();
+    assert.equal(el("connection-indicator").dataset.state, "offline");
+    el("connection-indicator").click();
+    await settle();
+    assert.equal(el("connection-log-list").children.length, 1);
+    online = true;
+    el("connection-log-refresh").click();
+    await settle();
+    assert.equal(el("connection-indicator").dataset.state, "connected");
+    assert.equal(el("connection-diagnostics").hidden, false);
+    el("connection-log-clear").click();
+    await settle();
+    assert.equal(app.storage.soaaCommLog, undefined);
+    assert.equal(el("connection-log-list").children.length, 0);
+    assert.equal(el("connection-log-empty").hidden, false);
+    assert.equal(el("connection-diagnostics-message").textContent, "");
+  });
+
+  it("informa falhas ao ler ou limpar o histórico local de comunicação", async () => {
+    const readError = createPopup({
+      state: { soaaCommLog: [{ at: 10, operation: "Consulta status", endpoint: "http://127.0.0.1:3333/api/extension/status", status: 401, message: "SOAA HTTP 401", count: 1 }] },
+      api: studyApi,
+      storageGetErrors: ["soaaCommLog"]
+    });
+    await settle();
+    el("connection-indicator").click();
+    await settle();
+    assert.equal(el("connection-diagnostics-message").textContent, "Não foi possível ler o histórico local de erros.");
+    assert.equal(readError.storage.soaaCommLog.length, 1);
+
+    const removeError = createPopup({
+      state: { soaaCommLog: [{ at: 10, operation: "Consulta status", endpoint: "http://127.0.0.1:3333/api/extension/status", status: 401, message: "SOAA HTTP 401", count: 1 }] },
+      api: studyApi,
+      storageRemoveError: new Error("disco cheio")
+    });
+    await settle();
+    el("connection-indicator").click();
+    await settle();
+    el("connection-log-clear").click();
+    await settle();
+    assert.equal(el("connection-diagnostics-message").textContent, "Não foi possível limpar o histórico local.");
+    assert.equal(el("connection-log-list").children.length, 1);
+  });
+
+  it("protege o diagnóstico ausente e não abre durante o modo demonstração", async () => {
+    const withoutPanel = createPopup({ api: studyApi, removeElements: ["connection-diagnostics"] });
+    await settle();
+    await withoutPanel.window.refreshConnectionDiagnostics();
+    assert.equal(withoutPanel.window.document.getElementById("connection-diagnostics"), null);
+    const demo = createPopup({ state: { extensionDemoEnabled: true } });
+    await settle();
+    el("connection-indicator").click();
+    await settle();
+    assert.equal(el("connection-diagnostics").hidden, true);
+    assert.equal(el("connection-indicator").getAttribute("aria-expanded"), "false");
   });
 });

@@ -8,19 +8,26 @@
 
 ## P0 · [Aulas do dia e retomada de playlists](AULAS-DO-DIA.md)
 
-- [ ] Associar à matéria somente o vídeo, somente a playlist ou ambos.
-- [ ] Acompanhar o vídeo e a última aula de cada playlist com tempo independente por contexto.
-- [ ] Listar e selecionar aulas do dia. Oferecer **Continuar aula**, **Continuar playlist** e **Continuar videoaula**.
-- [ ] Remover aulas de hoje ou limpar a lista diária com confirmação, sem perder histórico, progresso ou vínculos.
+- [x] Associar à matéria somente o vídeo, somente a playlist ou ambos.
+- [x] Acompanhar vídeo e playlist na agenda local: registrar o ponto do vídeo atual e a última aula/posição de cada playlist, com tempo independente por contexto e retomada explícita, sem trocar um acompanhamento pelo outro.
+- [x] Listar e selecionar aulas do dia. Oferecer **Continuar aula**, **Continuar playlist** e **Continuar videoaula**.
+- [x] Remover aulas de hoje ou limpar a lista diária com confirmação, sem perder histórico, progresso ou vínculos.
 
 - [x] Evitar a leitura direta de endereços locais de PDF e preservar posição e tinta quando o serviço da extensão não responde.
+
+- [ ] Reconciliar a ocorrência da aula após reordenação, arquivar e restaurar itens removidos e validar retomada entre perfis com o SOAA.
 
 ## Caderno PDF e integração com o SOAA
 
 - [x] Diferenciar extras em verde. Inserir, posicionar, redimensionar, remover e restaurar imagens sob a tinta. Adicionar pauta, grade e saída da página atual.
 - [x] Consultar o histórico da extensão e do SOAA por hash, guardar cópia opcional e reabrir na página original.
 - [x] Testar a fila e a retomada entre Edge e Chrome com o servidor Rust em porta temporária.
-- [ ] Validar com o Desktop pareado. Implementar backup completo, exportação multipágina e edição avançada segundo [PDF-READER.md](PDF-READER.md).
+- [x] Exportar e restaurar um backup versionado do caderno com folhas, imagens, textos livres, notas, favoritas, ferramenta e tinta, sem copiar os bytes do PDF. Evidências em “Leitor PDF · backup e restauração do caderno”.
+- [x] Exportar o caderno anotado como novo PDF multipágina na ordem do caderno, sem sobrescrever o original. Evidências em “Leitor PDF · exportação do caderno em PDF anotado”.
+- [x] Recortar traços com a borracha parcial preservando o restante do traço. Evidências em “Leitor PDF · borracha parcial”.
+- [x] Desenhar régua (linha reta), seta, retângulo e elipse por arraste como tinta comum. Evidências em “Leitor PDF · régua, setas e formas”.
+- [x] Selecionar traços por laço e mover a seleção por arraste. Evidências em “Leitor PDF · seleção por laço e movimentação de tinta”.
+- [ ] Validar com o Desktop pareado; implementar os recursos restantes de edição avançada segundo [PDF-READER.md](PDF-READER.md).
 
 Atualizado junto das duas variantes do pacote. Marque como concluído somente com teste ou evidência descrita.
 
@@ -140,7 +147,10 @@ TrackMyCourse · primeira integração entregue com backup v1, conclusão por pl
 - [x] **Adicionar página** entre duas páginas. Questões na página 1, resolução na folha 2 e página original 2 na posição 3. Ver [critérios do caderno](PDF-READER.md).
 - [x] **Preencher largura** ocupa 100% da área livre e acompanha o recolhimento das laterais.
 - [x] Mover e excluir folhas de resposta com confirmação e recuperação local na sessão, preservando tinta, nota e imagens pelo mesmo identificador. Evidências em “Leitor PDF · mover, excluir e recuperar folhas extras”.
-- [ ] Personalizar títulos das folhas de resposta.
+- [x] Personalizar títulos das folhas de resposta no campo **Título da folha**, exibido na página, no caderno e na confirmação de exclusão. Evidências em “Leitor PDF · personalizar título das folhas extras”.
+- [x] Inserir folha extra diretamente antes da página 1 pelo botão **Adicionar antes da página 1**, preservando a ordem ao reabrir e mantendo o modo demo restrito à sessão. Evidências em “Leitor PDF · adicionar folha antes da página 1”.
+- [x] Corrigir **PDFs recentes** ao trocar de um PDF para outro: o novo documento aparece ou atualiza a lista local, inclusive em página física inicial e sem recarregar o leitor. Evidências em “Leitor PDF · busca textual e PDFs recentes ao trocar de documento”.
+- [x] Exportar e restaurar o backup do caderno com validação, tamanho, espaço disponível, limite de 100 MB, proteção contra chaves/imagens inválidas, reversão em falha de armazenamento e recarga do leitor ao restaurar com o mesmo PDF aberto. Evidências em “Leitor PDF · backup e restauração do caderno”.
 - [ ] Avaliar exportação/importação de anotações para OneNote e Notion usando seus fluxos oficiais. Definir autenticação e consentimento antes de enviar qualquer conteúdo; não presumir credenciais nem sincronizar anotações para a nuvem por padrão.
 - [ ] Validar pressão e mapeamento da Zinnia MT500 física conforme [roteiro do leitor](PDF-READER.md).
 - [ ] Concluir os itens restantes do caderno PDF e a validação real do Modo prova conforme [`PDF-READER.md`](PDF-READER.md) (o Modo prova está implementado e coberto por testes simulados; ver seção “Leitor PDF · Modo prova flutuante”).
@@ -164,6 +174,26 @@ TrackMyCourse · primeira integração entregue com backup v1, conclusão por pl
   - Repetido em `chromium-edge/tests/pdf-pages.test.cjs` e `chromium-edge/tests/pdf-sheet-actions.test.cjs` → **11/11 pass** com os mesmos percentuais.
   - Suítes completas: `node --test --test-concurrency=1 firefox/tests/*.test.cjs` → **421/421 pass** (24 suítes); `node --test --test-concurrency=1 chromium-edge/tests/*.test.cjs` → **425/425 pass** (25 suítes).
 - [ ] Confirmar visualmente em Firefox e Edge/Chrome reais os botões **Mover ↑/↓**, **Excluir folha** e **Desfazer exclusão** com teclado e leitor de tela; a validação desta rodada usou jsdom e Node.
+
+## Leitor PDF · adicionar folha antes da página 1
+
+- [x] Botão **Adicionar antes da página 1** cria uma folha extra antes da primeira página física, com identificador próprio, sem alterar o PDF original. Folhas já existentes no início permanecem na ordem, o caderno mostra **Início · …** e a página indica que a folha fica antes da página 1. Clique duplicado durante a gravação, saída bloqueada, mudança para modo demo, falha de armazenamento, limite de 100 folhas e ausência de PDF são tratados; em modo demo a folha fica restrita à sessão.
+- [x] Cobertura em `pdf-sheet-actions.test.cjs` e `pdf-notebook.test.cjs` nas duas variantes; `addSheet` e `sheetOrigin` em `pdf-reader.js` e o rótulo de início em `pdf-notebook.js` não têm linhas, blocos ou funções descobertos na inspeção V8.
+- Node v26.13.0, processos separados por variante, após todas as mudanças:
+  - `node --test --experimental-test-coverage --test-concurrency=1 firefox/tests/pdf-pages.test.cjs firefox/tests/pdf-sheet-actions.test.cjs firefox/tests/pdf-notebook.test.cjs` → **18/18 pass**; `pdf-pages.js` lines 100,00%, branches 100,00%, funcs 100,00%. Statements **não medidos** pelo Node.
+  - Repetido nos mesmos três arquivos de `chromium-edge/tests` → **18/18 pass**, com os mesmos resultados de cobertura.
+  - Suítes completas: `node --test --test-concurrency=1 firefox/tests/*.test.cjs` → **428/428 pass** (24 suítes); `node --test --test-concurrency=1 chromium-edge/tests/*.test.cjs` → **432/432 pass** (25 suítes).
+- [ ] Confirmar visualmente em Firefox e Edge/Chrome reais o botão **Adicionar antes da página 1**, o rótulo **Início** no caderno e o foco/teclado; a validação desta rodada usou Node/jsdom.
+
+## Leitor PDF · personalizar título das folhas extras
+
+- [x] Campo **Título da folha** aparece apenas para folhas extras, com rótulo acessível, limite de 150 caracteres, salvamento ao mudar o campo ou pressionar Enter e restauração ao reabrir o PDF. Título vazio usa “Folha de resposta”; o padrão continua aparecendo como **Extra N** na lista do caderno. Título personalizado aparece na página selecionada, na lista lateral e na confirmação de exclusão. Em modo demo, fica restrito à sessão.
+- [x] `renamePdfInsertion` em `pdf-pages.js` preserva id, ordem, texto e traços; falhas de armazenamento e mudança de modo preservam o caderno; páginas físicas e ausência de PDF não permitem alteração.
+- Node v26.13.0, processos separados por variante, após todas as mudanças:
+  - `node --test --experimental-test-coverage --test-concurrency=1 firefox/tests/pdf-pages.test.cjs firefox/tests/pdf-sheet-actions.test.cjs firefox/tests/pdf-notebook.test.cjs` → **15/15 pass**; `pdf-pages.js` lines 100,00%, branches 100,00%, funcs 100,00%. No `pdf-reader.js` e `pdf-notebook.js`, o recorte novo (título, atualização da lista e `refresh`) não tem linhas, blocos ou funções descobertos na inspeção V8; os percentuais do arquivo inteiro permanecem menores porque os harnesses não carregam todos os módulos do leitor. Statements **não medidos** pelo Node.
+  - Repetido nos mesmos três arquivos de `chromium-edge/tests` → **15/15 pass**, com os mesmos resultados de cobertura.
+  - Suítes completas: `node --test --test-concurrency=1 firefox/tests/*.test.cjs` → **425/425 pass** (24 suítes); `node --test --test-concurrency=1 chromium-edge/tests/*.test.cjs` → **429/429 pass** (25 suítes).
+- [ ] Confirmar visualmente em Firefox e Edge/Chrome reais o campo **Título da folha**, a atualização da lista do caderno e o uso por teclado/leitor de tela; a validação desta rodada usou Node/jsdom.
 
 ## Verificação final do campo “por que parei”
 
@@ -217,3 +247,141 @@ TrackMyCourse · primeira integração entregue com backup v1, conclusão por pl
 - Validação estendida no Firefox 162.0.2 headless real (PDF sintético de 2 páginas): seleção do arquivo, navegação para a página 2, **Marcar leitura** gravou `pdf-page:<hash>` = 2 e enfileirou o envio offline, com status de aguardo do SOAA; **PDFs recentes** listou título e `Página 2 de 2`, **Guardar cópia** gravou no IndexedDB e **Retomar** reabriu na página 2 após recarregar a página; **Modo prova** exibiu a página 2, iniciou com 10:00, pausou, retomou e finalizou.
 - Caveat do `default_area` **confirmado em sonda real**: XPI antigo sem `default_area` colocou o botão em `unified-extensions-area`; após desinstalar e reinstalar o XPI novo com o mesmo ID no mesmo perfil, o botão permaneceu em `unified-extensions-area`. Fixe manualmente pelo menu de Extensões em perfis existentes (ou avalie trocar o ID, decisão ainda não tomada). O botão aparece automaticamente na `nav-bar` em instalações novas.
 - [ ] Confirmar visualmente o fluxo completo do leitor no Firefox não-headless e com o SOAA Desktop instalado/pareado (seletor de arquivo, recentes, notas, tinta, Modo prova e envio real à ponte); as sondas reais headless cobriram carga, ícone, popup, recursos do leitor, renderização, persistência/retomada, cópia local e Modo prova com envio enfileirado offline.
+
+## Leitor PDF · caixas de texto livre e pasta dos arquivos editados
+
+- [x] **Texto livre** no painel direito: **＋ Texto** cria uma caixa na página; **Editar textos** permite arrastar pela alça, ajustar tamanho (%), cor e largura, remover e desfazer. Salva automaticamente por PDF e página no IndexedDB local, normaliza dados importados, aplica limite de 20 caixas e 2.000 caracteres, mantém modo demo só na sessão e reverte em falha de armazenamento ou troca de modo. O texto aparece na exportação PNG e na impressão.
+- [x] **Pasta dos arquivos editados**: **Escolher pasta de destino** usa `showDirectoryPicker` no Chromium/Edge e guarda a pasta em `export-folder` no IndexedDB local; **Usar Downloads** volta à pasta padrão. **Salvar página PNG** grava na pasta escolhida quando há permissão; negação, falha de escrita ou ausência da API (Firefox) avisam e recorrem ao download, sem alterar o original.
+- Node v26.13.0, processos separados por variante, após as mudanças:
+  - `pdf-text.test.cjs` → **3/3 pass** em cada variante; `pdf-text.js` lines 100,00%, branches 100,00%, funcs 100,00%.
+  - `pdf-export.test.cjs` → **4/4 pass** em cada variante; `pdf-export.js` lines 100,00%, branches 100,00%, funcs 100,00%; o novo bloco de exportação em `pdf-media.js` foi exercitado nos caminhos pasta, download, fallback e imagem nula.
+  - Testes focados (texto, exportação, caderno, ações de folha e contratos) → **23/23 pass** no Firefox e **23/23 pass** no Chromium/Edge.
+  - Suítes completas: `node --test --test-concurrency=1 firefox/tests/*.test.cjs` → **435/435 pass** (24 suítes); `node --test --test-concurrency=1 chromium-edge/tests/*.test.cjs` → **439/439 pass** (25 suítes). Statements **não medidos** pelo Node.
+- [ ] Validar visualmente em Firefox e Edge/Chrome reais o diálogo de pasta, o pedido de permissão, a persistência da pasta, a gravação e o fallback de download, além das caixas de texto livre; os testes usaram Node/jsdom com API simulada.
+
+## Leitor PDF · busca textual e PDFs recentes ao trocar de documento
+
+- [x] **Buscar no PDF** no painel esquerdo: campo e botão **Buscar**, Enter e Ctrl+F/Cmd+F, normalização sem acentos/caixa, resultados por página física com trecho de contexto, destaque na página atual, anterior/próxima, clique no resultado, estados sem texto selecionável/OCR, busca vazia, erro e cancelamento por nova busca ou troca de PDF. A busca não executa OCR nem altera o PDF.
+- [x] **Correção dos PDFs recentes ao trocar de documento**: o leitor agora encerra o PDF anterior pela `loadingTask` do PDF.js quando o documento não expõe `destroy()` diretamente, em vez de chamar `doc.destroy()` e lançar `TypeError`; o novo PDF abre sem recarregar o leitor e entra/atualiza **PDFs recentes** com sua página física, preservando a página de cada arquivo.
+- TDD observado: `pdf-recent.test.cjs` falhou antes da correção com `A.pdf !== B.pdf` e `B.pdf !== C.pdf` (o novo documento não abria após a troca); depois passou com `destroyDocument` usando `doc.destroy` quando existe e `doc.loadingTask.destroy` no PDF.js vendorizado, ignorando rejeições.
+- Node v26.13.0, processos separados por variante, após as mudanças:
+  - `pdf-search.test.cjs` → **6/6 pass** em cada variante (inclui regressão de camada de busca transparente); `pdf-search.js` lines 100,00%, branches 100,00%, funcs 100,00%.
+  - `pdf-recent.test.cjs` → **3/3 pass** em cada variante; função `destroyDocument` de `pdf-reader.js` sem ranges V8 com contagem zero no recorte (100% no recorte observado). Statements **não medidos** pelo Node.
+  - Testes focados (busca, recentes, contratos, acesso a arquivo, caderno, exportação, texto e ações de folha) → **33/33 pass** no Firefox e **33/33 pass** no Chromium/Edge.
+  - Suítes completas: `node --test --test-concurrency=1 firefox/tests/*.test.cjs` → **460/460 pass** (24 suítes); `node --test --test-concurrency=1 chromium-edge/tests/*.test.cjs` → **464/464 pass** (25 suítes).
+- Validação em navegador real headless: Chromium 150.0.7871.181, extensão Chromium/Edge carregada em perfil temporário via Playwright/CDP; abrir A (`ARQUIT~2.PDF`), trocar para B (`B.pdf`), abrir **PDFs recentes** (ambos listados), avançar B para página 5, voltar para A e conferir a lista atualizada com as páginas de cada um. O Firefox real não foi executado nesta rodada.
+- [x] Corrigir a página em branco ao abrir o PDF: `#search-layer` recebia fundo branco de `#page-stage canvas` e cobria o documento; a camada agora é transparente em Firefox e Chromium/Edge. Teste de regressão em `pdf-search.test.cjs` (6/6 por variante) e suítes completas 469/469 no Firefox e 473/473 no Chromium/Edge. Sondagem em Chromium 150.0.7871.181 headless real confirmou o pixel central da captura azul, sem `pageerror`.
+- [ ] Confirmar visualmente em Firefox, Edge e Chrome não-headless a busca textual, a página visível sem a camada cobrindo o PDF e a troca de PDF atualizando **PDFs recentes**; os testes automatizados usam Node/jsdom e a validação real desta rodada foi apenas Chromium 150 headless (inclusive o pixel composto do PDF).
+
+## Leitor PDF · backup e restauração do caderno
+
+- [x] **Backup do caderno** no painel do leitor com **Exportar backup** e **Restaurar backup**. O JSON `soaa-pdf-notebook` v1 guarda posição, folhas extras, imagens e papel, caixas de texto, notas/favoritas, preferência de ferramenta e tinta de páginas físicas e folhas extras pelo hash do PDF. Os bytes do PDF, a cópia de `book:<hash>` e a configuração de pasta não entram no arquivo.
+- [x] A exportação e a restauração não leem o conteúdo nem as páginas do PDF; por isso não dependem de desbloquear ou renderizar o documento e funcionam para PDFs protegidos e grandes. O total de páginas vem apenas dos metadados já disponíveis no leitor aberto.
+- [x] O painel mostra o espaço disponível via `navigator.storage.estimate()`, com aviso quando o navegador não informa, e o tamanho do arquivo gerado/restaurado em B/KB/MB/GB. O limite de arquivo é 100 MB.
+- [x] Validação de tipo, versão, hash, chaves permitidas, páginas, folhas, notas, preferências, tinta, caixas de texto e imagens PNG/JPEG/WebP em data URL, com até dez imagens por página. Rejeita modo demo, backup de outro PDF quando há PDF aberto, JSON inválido, arquivo grande, espaço insuficiente e falha de leitura.
+- [x] A restauração substitui apenas as chaves do PDF alvo, preserva outros PDFs e configurações como o token, e reverte dados locais e IndexedDB se a gravação falhar. Sem PDF aberto, conclui e pede para abrir o mesmo PDF; com o mesmo PDF aberto, recarrega a sequência de folhas, posição, nota e tinta, indo para a página salva no backup ou para a página atual limitada ao novo total.
+- [x] TDD observado: `pdf-backup.test.cjs` foi escrito antes de `pdf-backup.js` e falhou pela ausência do módulo; depois cobriu exportação, restauração, rollback, validações, modo demo, limite, espaço, PDF protegido/grande sem `getData`/`getPage`, recarga do leitor e casos de armazenamento vazio/metadados incompletos.
+- Node v26.13.0, processos separados por variante, após as mudanças:
+  - `pdf-backup.test.cjs` → **8/8 pass** em cada variante; `pdf-backup.js` lines 100,00%, branches 100,00%, funcs 100,00%; `reloadAfterRestore` em `pdf-reader.js` sem ranges V8 com contagem zero no recorte. Statements **não medidos** pelo Node.
+  - Testes focados (`pdf-backup.test.cjs` + `contracts.test.cjs`) → **13/13 pass** no Firefox e **13/13 pass** no Chromium/Edge.
+  - Suítes completas em processos separados: `node --test --test-concurrency=1 firefox/tests/*.test.cjs` → **469/469 pass** (24 suítes); `node --test --test-concurrency=1 chromium-edge/tests/*.test.cjs` → **473/473 pass** (25 suítes).
+- [ ] Confirmar visualmente em Firefox e Edge/Chrome não-headless a exportação/restauração em outro perfil, o seletor de arquivo, o espaço disponível, o comportamento com PDF protegido e arquivo grande e as mensagens de erro; esta rodada usou Node/jsdom com APIs simuladas.
+
+## Leitor PDF · erro de armazenamento e rascunho preservado
+
+- [x] Falha de armazenamento ao salvar a nota mostra “Não foi possível salvar a nota. O texto continua aqui; tente novamente.”, mantém o texto no campo e permite salvar de novo sem reabrir a página.
+- [x] Falha ao salvar tinta ou posição mantém o rabisco e a página atual; a tinta pode ser salva de novo e a página pode ser marcada novamente. A ponte local indisponível continua preservando a gravação local e informando que a sincronização não foi confirmada.
+- [x] TDD observado: os testes falharam primeiro com as mensagens antigas (“Falha ao salvar. Tente novamente.” e “Não foi possível confirmar o envio...”) e passaram após as mensagens específicas.
+- Node v26.13.0, processos separados por variante: `pdf-notebook.test.cjs` + `pdf-sheet-actions.test.cjs` → **13/13 pass** no Firefox e **13/13 pass** no Chromium/Edge; suítes completas **471/471** no Firefox e **475/475** no Chromium/Edge. Statements **não medidos** pelo Node.
+- [ ] Confirmar visualmente em Firefox/Edge reais o bloqueio de armazenamento, as mensagens, a preservação do rascunho e a nova tentativa; esta rodada usou Node/jsdom.
+
+## Leitor PDF · destaque de texto selecionável
+
+- [x] Camada de texto selecionável sobre a folha (`#pdf-text-layer`) e painel **Destacar texto** com **Destacar seleção**, lista de trechos, **Remover destaque**, estado acessível e destaque amarelo na página (`#excerpt-layer`). Cada trecho normaliza texto, guarda até 100 retângulos, limitado a 2.000 caracteres, e cada página aceita até 50 trechos.
+- [x] Trechos são persistidos por PDF e página física em `pdf-excerpts:<hash>` no armazenamento local, removidos individualmente e restritos à sessão no modo demo. Corridas de abertura, gravação, remoção e troca de modo são descartadas; fechar a página limpa a camada de texto e a lista sem listeners residuais.
+- [x] Páginas sem texto selecionável (PDFs digitalizados) mostram que o texto não está disponível e podem exigir OCR; folhas extras orientam usar **Texto livre**; falha de leitura, de gravação ou de remoção preserva a seleção/lista e permite nova tentativa. A leitura lê o texto embutido e não executa OCR.
+- [x] **Backup do caderno** inclui `pdf-excerpts:<hash>` ao exportar, valida páginas/retângulos/identificadores na restauração e preserva trechos de outros PDFs.
+- [x] TDD observado: `pdf-excerpt.test.cjs` falhou primeiro pela ausência de `pdf-excerpt.js` e depois na asserção de pintura do trecho; `pdf-backup.test.cjs` falhou com “O backup contém uma chave não permitida.” antes de aceitar e validar `pdf-excerpts:<hash>`. O teste de integração cobre abrir o PDF, salvar, trocar de página e restaurar o trecho.
+- Node v26.13.0, processos separados por variante, após as mudanças:
+  - `pdf-excerpt.test.cjs` → **8/8 pass** em cada variante; `pdf-excerpt.js` lines 100,00%, branches 100,00%, funcs 100,00%.
+  - `pdf-backup.test.cjs` → **8/8 pass** em cada variante; `pdf-backup.js` lines 100,00%, branches 100,00%, funcs 100,00%.
+  - Testes focados (`pdf-excerpt` + `pdf-backup`) → **16/16 pass** no Firefox e **16/16 pass** no Chromium/Edge. `pdf-search.test.cjs` 6/6 em cada variante inclui a regressão de transparência de `#excerpt-layer` e `#pdf-text-layer`. Statements **não medidos** pelo Node.
+  - Suítes completas: `node --test --test-concurrency=1 firefox/tests/*.test.cjs` → **479/479 pass** (24 suítes); `node --test --test-concurrency=1 chromium-edge/tests/*.test.cjs` → **483/483 pass** (25 suítes).
+- Validação em navegador real headless: Chromium 150.0.7871.181 carregou a extensão Chromium/Edge em perfil temporário, selecionou “Acao boa para destacar” por arrasto do mouse na camada de texto, gravou o trecho, pintou o destaque no canvas, exibiu o aviso de texto indisponível/OCR na página 2 sem texto e restaurou o trecho ao recarregar e voltar à página 1, sem `pageerror`. O Firefox real não foi executado nesta rodada.
+- [ ] Confirmar visualmente em Firefox e Edge/Chrome não-headless a seleção de texto no PDF, o botão **Destacar seleção**, o destaque sobre a página, a lista/remoção de trechos, a persistência ao trocar de página, o modo demo e o aviso em PDFs digitalizados; os testes automatizados usaram Node/jsdom nas duas variantes e a validação real desta rodada foi apenas Chromium 150 headless.
+
+## Leitor PDF · posição no caderno e página física
+
+- [x] O campo de navegação passou a ser rotulado **Posição no caderno** (`aria-label` e `title`) e o painel exibe `Posição no caderno: X de N` em `#notebook-position`, separado de **Página original** (`#origin-page`) e da lista, que preservam a página física do PDF e a âncora da folha extra. Reabrir o documento reconstrói a sequência persistida em `pdf-pages:<hash>` e retoma a página física salva na posição correspondente do caderno, inclusive após mover folhas entre páginas.
+- [x] TDD observado: os novos testes em `pdf-sheet-actions.test.cjs` e `pdf-notebook.test.cjs` falharam primeiro com `#notebook-position` ausente (`null`) e `aria-label` ainda igual a `Página`; passaram após atualizar HTML, CSS e scripts nas duas variantes.
+- Testes focados: `pdf-sheet-actions.test.cjs` + `pdf-notebook.test.cjs` → **14/14 pass** em cada variante (28 no total); as linhas alteradas em `pdf-reader.js:287` e `pdf-notebook.js:47` aparecem cobertas no relatório de cobertura (sem novas funções). Suítes completas em processos separados: `node --test --test-concurrency=1 firefox/tests/*.test.cjs` → **480/480 pass** (24 suítes); `node --test --test-concurrency=1 chromium-edge/tests/*.test.cjs` → **484/484 pass** (25 suítes). Statements **não medidos** pelo Node.
+- Validação em Chromium 150.0.7871.181 headless real: abrir o PDF de 2 páginas, inserir folha antes da página 1, inserir outra após a página 1, mover a segunda folha para o início, marcar a página física 2, recarregar o leitor e reabrir o arquivo; `#notebook-position` exibiu `4 de 4`, **Página original** exibiu `PDF 2 de 2`, a lista manteve a mesma ordem e `pdf-page:<hash>` permaneceu 2, sem `pageerror`.
+- [ ] Confirmar visualmente em Firefox e Edge/Chrome não-headless a posição no caderno separada da página física do PDF, a lista com folhas extras e a restauração da ordem ao reabrir; esta rodada usou Node/jsdom nas duas variantes e Chromium 150 headless real.
+
+## Leitor PDF · exportação do caderno em PDF anotado
+
+- [x] **Exportar PDF anotado** no painel **Exportar caderno** (`pdf-annotated.js` nas duas variantes): gera um PDF 1.4 multipágina na ordem do caderno, alternando páginas físicas do PDF e folhas extras, sem modificar nem sobrescrever o original. Cada página é rasterizada em JPEG e recebe o papel, as imagens, as caixas de texto livre, os destaques e a tinta visíveis; os destaques seguem a posição do caderno exibida pelo painel de destaques, e folhas extras não pintam destaques do PDF. O nome recebe o sufixo `-anotado.pdf`; a saída é rasterizada, sem camada de texto selecionável nem links.
+- [x] O botão fica desabilitado sem PDF aberto, durante outra exportação ou com o leitor bloqueado; o fluxo recusa modo demo e tinta não salva, limita a 300 páginas e 100 MB, bloqueia cliques concorrentes, mostra o progresso `Gerando PDF anotado: X de Y…`, salva na pasta escolhida em **Pasta dos arquivos editados** e usa download em Downloads nos casos de pasta ausente, negação de permissão ou falha de escrita. Falhas de renderização, imagem nula e armazenamento são informadas sem prender o botão.
+- [x] `pdf-text.js` passou a expor `paintItems` para pintar os textos salvos de uma página sem depender da página aberta; `pdf-reader.js` conecta o exportador ao livro atual, ao estado de tinta não salva e à função de salvamento; `pdf-reader.html` inclui o painel e o script nas duas variantes, com `compat.js` continuando primeiro no Chromium/Edge.
+- [x] TDD observado: `pdf-annotated.test.cjs` foi escrito antes de `pdf-annotated.js` e falhou pela ausência do módulo; depois cobriu construção do PDF, nomes, ordem do caderno, papéis, imagens, textos, destaques, tintas, folhas extras, limites, modo demo, tinta não salva, pasta/fallback/download, concorrência e falhas. `pdf-sheet-actions.test.cjs` cobre a conexão e a sincronização do botão.
+- [x] Revisão open source registrada em `PDF-READER.md`: pdf-lib (MIT, 8.731 estrelas, último push em 17/07/2024, testes Jest próprios) e jsPDF (MIT, 31.314 estrelas, último push em 21/12/2026, testes próprios) foram avaliados e rejeitados para este escopo; foi escolhido um escritor PDF 1.4 interno mínimo, sem nova dependência nem cópia de código.
+- Node v26.13.0, processos separados por variante, após as mudanças:
+  - `pdf-annotated.test.cjs` → **6/6 pass** em cada variante; `pdf-text.test.cjs` → **3/3 pass** em cada variante; `pdf-annotated.js` e `pdf-text.js` com **100,00% em linhas, branches e funções** nos testes focados de cobertura. Statements **não medidos** pelo Node.
+  - `pdf-sheet-actions.test.cjs` → **13/13 pass** em cada variante, incluindo o teste novo que conecta o exportador e confere `refresh`/`save`; `contracts.test.cjs` → **5/5 pass** em cada variante, validando o painel e o script nas duas variantes.
+  - Suítes completas em processos separados: `node --test --test-concurrency=1 firefox/tests/*.test.cjs` → **487/487 pass** (24 suítes); `node --test --test-concurrency=1 chromium-edge/tests/*.test.cjs` → **491/491 pass** (25 suítes). Statements **não medidos** pelo Node.
+- Validação em Chromium 150.0.7871.181 headless real: carregou a extensão Chromium/Edge em perfil temporário, abriu o PDF fixture de 2 páginas, inseriu folha quadriculada no início com texto livre e tinta, anotou e destacou a página física 1, inseriu folha extra após ela e clicou em **Exportar PDF anotado**. O PDF gerado tem 4 páginas A4, assinatura `%PDF-1.4`, `xref` válido, nome `highlight-fixture-anotado.pdf`, 185.844 bytes; o PDF.js real reabriu as 4 páginas, com papel/texto/tinta na página 1, tinta e destaque na página 2, folha extra em branco na página 3 e a página azul original preservada na página 4, sem camada de texto (rasterizado). O download padrão também foi disparado com o mesmo nome e tamanho, sem `pageerror`.
+- [ ] Confirmar visualmente em Firefox e Edge/Chrome não-headless o painel **Exportar caderno**, o estado de geração, o PDF aberto em outro visualizador, a gravação na pasta escolhida e o fallback de download; a validação real desta rodada foi apenas Chromium 150 headless.
+
+## Leitor PDF · miniaturas no caderno
+
+- [x] A lista de páginas ganhou miniaturas em canvas (`.page-thumb`, `aria-hidden="true"`) para páginas físicas e folhas extras na ordem do caderno, inseridas no módulo `pdf-thumbnails.js` das duas variantes. Páginas físicas usam `getPage().render()` do PDF.js em escala reduzida com `cleanup()`; folhas extras compõem papel, imagens, texto livre (`pdfText.paintItems`) e tinta (`SoaaPdfInk.drawPdfInk`) a partir do armazenamento local.
+- [x] O carregamento é sob demanda: com `IntersectionObserver`, apenas linhas visíveis na lista são renderizadas; sem ele, a fila sequencial processa as linhas em ordem. `sync` desliga o observador anterior, descarta a fila, remove miniaturas antigas ao sincronizar a mesma lista e ignora entradas sem linha; falhas de página, imagem ou armazenamento marcam a miniatura como `error` sem interromper a navegação.
+- [x] `pdf-notebook.js` sincroniza as miniaturas com o livro atual depois de renderizar a lista e limpa o livro atual quando a abertura do caderno falha; `pdf-reader.html` carrega `pdf-thumbnails.js` antes de `pdf-notebook.js` nas duas variantes (Chromium/Edge mantém `compat.js` primeiro), e `pdf-reader.css` estiliza a miniatura e a borda verde das folhas extras.
+- [x] TDD observado: `pdf-thumbnails.test.cjs` foi escrito antes do módulo e falhou com `ENOENT` pela ausência de `pdf-thumbnails.js`; depois cobriu miniaturas físicas e extras com todas as camadas, erros, ausência de mídia/texto/tinta/armazenamento, observação por `IntersectionObserver`, entradas inválidas e integração com o caderno. `pdf-notebook.test.cjs` ganhou o caso de falha de abertura.
+- Node v26.13.0, processos separados por variante, após as mudanças:
+  - `pdf-thumbnails.test.cjs` → **6/6 pass** em cada variante; `pdf-thumbnails.js` com **100,00% em linhas, branches e funções** nos testes focados de cobertura. Statements **não medidos** pelo Node.
+  - `pdf-thumbnails.test.cjs` + `pdf-notebook.test.cjs` → **9/9 pass** por variante; as linhas novas de `pdf-notebook.js` (`render`, `refresh`, `open` e `catch` de abertura) estão cobertas e `contracts.test.cjs` 5/5 confirma o script nas duas variantes.
+  - Suítes completas em processos separados: `node --test --test-concurrency=1 firefox/tests/*.test.cjs` → **494/494 pass** (24 suítes); `node --test --test-concurrency=1 chromium-edge/tests/*.test.cjs` → **498/498 pass** (25 suítes). Statements **não medidos** pelo Node.
+- Validação em Chromium 150.0.7871.181 headless real: carregou a extensão Chromium/Edge em perfil temporário, abriu o PDF fixture de 2 páginas e conferiu que as duas miniaturas ficaram `ready` com canvas 51×72 (página 1 com pixels do texto e página 2 azul), `aria-hidden="true"` e primeira posição na linha. Inseriu folha extra no início com papel quadriculado, texto livre e tinta, navegou para a página seguinte para atualizar a lista e conferiu a miniatura da folha extra com pixels de grade, texto e tinta, além da miniatura da página física preservada (`Posição no caderno: 2 de 3`), sem `pageerror`.
+- [ ] Confirmar visualmente em Firefox e Edge/Chrome não-headless as miniaturas da lista (físicas e folhas extras, rolagem de lista longa e atualização ao navegar); esta rodada usou Node/jsdom nas duas variantes e Chromium 150 headless real.
+
+## Leitor PDF · borracha parcial
+
+- [x] A borracha passou a recortar apenas o trecho do traço dentro do raio, preservando os segmentos restantes com cor, espessura, modo e pressão, em vez de remover o traço inteiro. O raio considera a proporção vertical da página e todas as camadas atingidas; traços fora do raio mantêm a mesma referência, o traço original não é alterado no histórico e desfazer/refazer e salvar continuam funcionando.
+- [x] A opção do leitor foi renomeada para **Borracha parcial** (com `aria-label` **Ferramenta de desenho**) nas duas variantes; a borracha física da caneta continua usando o mesmo modo.
+- [x] TDD observado: os novos testes em `pdf-ink.test.cjs` falharam antes da implementação (`1 !== 2`, `3 !== 6`, `0 !== 2` porque o traço inteiro era removido); o teste de integração em `local-pdf.test.cjs` falhou esperando o traço recortado e o rótulo novo (`Borracha de traço` em vez de `Borracha parcial`). Depois da implementação, todos passaram.
+- Node v26.13.0, processos separados por variante, após as mudanças:
+  - `pdf-ink.test.cjs` → **7/7 pass** em cada variante; `pdf-ink.js` com **100,00% em linhas, branches e funções** no teste focado de cobertura. Statements **não medidos** pelo Node.
+  - `local-pdf.test.cjs` → **5/5 pass** no Firefox e **4/4 pass** no Chromium/Edge (a cópia Chromium não tem o teste extra preexistente de arquivo local não PDF); o cenário de rabiscos confirma o recorte em `[[85,75],[160,129]]` e o rótulo **Borracha parcial**.
+  - Suítes completas em processos separados: `node --test --test-concurrency=1 firefox/tests/*.test.cjs` → **496/496 pass** (24 suítes); `node --test --test-concurrency=1 chromium-edge/tests/*.test.cjs` → **500/500 pass** (25 suítes). Statements **não medidos** pelo Node.
+- Validação em Chromium 150.0.7871.181 headless real: carregou a extensão Chromium/Edge em perfil temporário, desenhou um traço de caneta de 20% a 80% da largura, confirmou o pixel central opaco, selecionou **Borracha parcial**, tocou o centro e conferiu o centro transparente com os pixels das laterais preservados. Após **Salvar anotação**, o armazenamento local continha 2 segmentos (o primeiro terminando em x=485 e o segundo começando em x=515), sem `pageerror`.
+- [ ] Confirmar visualmente em Firefox e Edge/Chrome não-headless a borracha parcial (traços finos e grossos, várias camadas, caneta física com botão de borracha, desfazer/refazer e persistência após reabrir); esta rodada usou Node/jsdom nas duas variantes e Chromium 150 headless real.
+
+## Leitor PDF · régua, setas e formas
+
+- [x] O seletor de ferramentas ganhou **Régua (linha reta)**, **Seta**, **Retângulo** e **Elipse**, desenhados por arraste entre o ponto inicial e o final. A seta calcula a ponta respeitando a proporção vertical da página; as formas são salvas como tinta comum (`mode: "pen"`), continuando compatíveis com borracha parcial, desfazer/refazer, backup, miniaturas e exportação.
+- [x] `pdf-ink.js` expõe `isShapeMode` e `shapePoints`; `pdf-tool-settings.js` preserva as novas ferramentas nas preferências por PDF; `pdf-reader.js` atualiza a forma durante o arraste e `pdf-reader.html` lista as opções nas duas variantes.
+- [x] TDD observado: os testes novos falharam antes da implementação com `TypeError: ink.isShapeMode is not a function` em `pdf-ink.test.cjs` e com a seta salva em 2 pontos em vez do contorno com 5 em `local-pdf.test.cjs`; depois da implementação, todos passaram.
+- Node v26.13.0, processos separados por variante, após as mudanças:
+  - `pdf-ink.test.cjs` → **9/9 pass** e `pdf-tool-settings.test.cjs` → **2/2 pass** em cada variante; `pdf-ink.js` e `pdf-tool-settings.js` com **100,00% em linhas, branches e funções** nos testes focados de cobertura. Statements **não medidos** pelo Node.
+  - `local-pdf.test.cjs` → **6/6 pass** no Firefox e **5/5 pass** no Chromium/Edge (a cópia Chromium não tem o teste extra preexistente de arquivo local não PDF); o novo cenário desenha régua, seta, retângulo e elipse e confirma o salvamento como tinta comum com 2, 5, 5 e 41 pontos. `pdf-tool-settings-ui.test.cjs` → **2/2 pass** em cada variante, cobrindo a persistência de `rectangle` e da cor ao reabrir o leitor.
+  - Suítes completas em processos separados: `node --test --test-concurrency=1 firefox/tests/*.test.cjs` → **499/499 pass** (24 suítes); `node --test --test-concurrency=1 chromium-edge/tests/*.test.cjs` → **503/503 pass** (25 suítes). Statements **não medidos** pelo Node.
+- Validação em Chromium 150.0.7871.181 headless real: carregou a extensão Chromium/Edge em perfil temporário, desenhou linha, seta, retângulo e elipse por arraste e confirmou pixels opacos nos traços e transparentes no interior do retângulo e da elipse. Após **Salvar anotação**, o armazenamento local continha 4 traços `pen` com espessura 0.006 e 2, 5, 5 e 41 pontos, sem `pageerror`.
+- [ ] Confirmar visualmente em Firefox e Edge/Chrome não-headless a régua, a seta, o retângulo e a elipse (páginas de dimensões variadas, preferência restaurada ao reabrir, borracha parcial sobre formas, desfazer/refazer e persistência após recarregar); esta rodada usou Node/jsdom nas duas variantes e Chromium 150 headless real.
+
+## Leitor PDF · seleção por laço e movimentação de tinta
+
+- [x] O seletor ganhou **Laço** (antes de **Borracha parcial** nas duas variantes). Arrastar com o laço seleciona os traços com ao menos um ponto dentro do polígono; arrastar dentro dos limites da seleção (tolerância de 12 pontos) move apenas os traços selecionados. O painel mostra “N traço(s) selecionado(s). Arraste dentro da seleção para mover.” e “Seleção movida. Salve a anotação para manter a alteração.”; trocar de ferramenta ou página, desfazer/refazer e abrir outro PDF limpam a seleção, inclusive com 100 traços.
+- [x] `pdf-ink.js` expõe `pointInPolygon`, `selectStrokes`, `selectionBounds`, `translateStrokes` e `drawSelection`; `translateStrokes` arredonda o deslocamento, preserva atributos e pressão, limita coordenadas a 0..1000, não altera o array original e devolve a mesma referência quando nada muda; `selectionBounds` retorna `null` sem seleção válida. `pdf-tool-settings.js` aceita `lasso` e `pdf-reader.html` inclui a opção nas duas variantes.
+- [x] TDD observado: os novos testes falharam antes da implementação e depois passaram. Node v26.13.0, processos separados por variante: `pdf-ink`, `pdf-tool-settings`, `pdf-tool-settings-ui` e `local-pdf` → **45/45 pass** no total entre as variantes (Firefox 23/23 e Chromium/Edge 22/22); `pdf-ink.js` e `pdf-tool-settings.js` com **100,00% em linhas, branches e funções** nos testes focados de cobertura. Statements **não medidos** pelo Node.
+  - Suítes completas em processos separados: `node --test --test-concurrency=1 firefox/tests/*.test.cjs` → **507/507 pass** (24 suítes); `node --test --test-concurrency=1 chromium-edge/tests/*.test.cjs` → **511/511 pass** (25 suítes).
+- Validação em Chromium 150.0.7871.181 headless real: carregou a extensão Chromium/Edge em perfil temporário, desenhou dois traços, selecionou um com laço, moveu a seleção e salvou; o armazenamento continha 2 traços `pen` com o primeiro deslocado e o segundo intacto, sem `pageerror`.
+- [ ] Confirmar visualmente em Firefox e Edge/Chrome não-headless o laço e a movimentação (seleção parcial, arraste com página longa, troca de ferramenta/página, desfazer/refazer e persistência após recarregar); esta rodada usou Node/jsdom nas duas variantes e Chromium 150 headless real.
+
+## YouTube · contador de aulas da playlist
+
+- [x] O painel do YouTube (`track-watch.js`) e o metadado de progresso (`content-youtube.js`) passaram a ler o contador da playlist apenas de elementos com texto exatamente `X / Y`, priorizando `.index-message`. O DOM real mantém uma cópia oculta e outra visível do contador dentro de `#publisher-container`; ler o `textContent` do contêiner concatenava as duas (`22 / 62922 / 629`) e exibia “Aula 22 de 62922”. Agora display e payload usam “Aula 22 de 629” e `index`/`total` corretos, mantendo o fallback para o tamanho da playlist salva quando o contador não está na página.
+- [x] TDD observado: os novos testes em `firefox/tests/track-course.test.cjs` e `firefox/tests/content-youtube.test.cjs` falharam antes da correção (`Aula 22 de 62922` e `index`/`total` indefinidos); depois passaram nas duas variantes pelos wrappers de Chromium/Edge. Node v26.13.0, processos separados: `track-course.test.cjs` + `content-youtube.test.cjs` → **18/18 pass** por variante; `track-watch.js` e `content-youtube.js` com **100,00% em linhas, branches e funções**. Statements **não medidos** pelo Node.
+  - Suítes completas em processos separados: `node --test --test-concurrency=1 firefox/tests/*.test.cjs` → **507/507 pass** (24 suítes); `node --test --test-concurrency=1 chromium-edge/tests/*.test.cjs` → **511/511 pass** (25 suítes).
+- Validação em Chromium 150.0.7871.181 e Firefox 140.15.0 headless reais: carregou a extensão de cada variante em perfil temporário (em Firefox, instalação temporária via Selenium/WebDriver BiDi) e abriu uma playlist pública do YouTube com as cópias oculta e visível do contador (`Computer ScienceCrashCourse1 / 411 / 41`); ao abrir o painel, o contador exibiu “Aula 3 de 41” nas duas variantes, sem `pageerror`.
+- [ ] Confirmar visualmente em Firefox e Edge/Chrome não-headless o contador em playlist privada, embaralhada e com mais de mil aulas, além da retomada e do painel aberto antes de a lista carregar; esta rodada usou Chromium 150 e Firefox 140.15.0 headless reais em playlist pública.

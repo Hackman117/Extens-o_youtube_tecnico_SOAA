@@ -3,7 +3,7 @@
   const defaults = Object.freeze({mode:"pen",color:"#d23b52"});
   const storageKey = hash => "pdf-tool-preferences:" + hash;
   function normalize(value) {
-    const mode = ["pen","highlighter","eraser"].includes(value?.mode) ? value.mode : defaults.mode;
+    const mode = ["pen","highlighter","eraser","lasso","line","arrow","rectangle","ellipse"].includes(value?.mode) ? value.mode : defaults.mode;
     const color = typeof value?.color === "string" && /^#[0-9a-f]{6}$/i.test(value.color)
       ? value.color.toLowerCase() : defaults.color;
     return {mode,color};
