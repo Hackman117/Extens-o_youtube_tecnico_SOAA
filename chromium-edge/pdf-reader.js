@@ -1,7 +1,7 @@
 import { getDocument, GlobalWorkerOptions } from "./vendor/pdfjs/pdf.min.mjs";
 import "./pdf-tool-settings.js";
 
-GlobalWorkerOptions.workerSrc = browser.runtime.getURL("vendor/pdfjs/pdf.worker.min.mjs");
+GlobalWorkerOptions.workerSrc = browser.runtime.getURL("pdf-worker.js");
 const ink = globalThis.SoaaPdfInk;
 const toolSettings = globalThis.SoaaPdfToolSettings;
 const el = id => document.getElementById(id);

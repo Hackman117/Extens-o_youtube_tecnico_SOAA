@@ -82,6 +82,7 @@ describe(`contratos de manifesto, páginas e catálogo (${isChromium ? "Chromium
     const dom = new JSDOM(html);
     const scripts = [...dom.window.document.querySelectorAll("script")].map((script) => script.getAttribute("src"));
     for (const script of [
+      "pdf-compat.js",
       "pdf-pages.js",
       "pdf-shelf.js",
       "pdf-recent.js",
@@ -105,6 +106,7 @@ describe(`contratos de manifesto, páginas e catálogo (${isChromium ? "Chromium
     for (const asset of [
       "pdf-reader.css",
       "vendor/pdfjs/pdf.min.mjs",
+      "pdf-worker.js",
       "vendor/pdfjs/pdf.worker.min.mjs",
       "vendor/pdfjs/LICENSE"
     ]) {
