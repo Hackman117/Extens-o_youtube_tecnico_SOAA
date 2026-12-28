@@ -52,7 +52,8 @@ function loadScript(options = {}) {
   }
   const browser = {
     runtime: {
-      onMessage: { addListener(callback) { listener = callback; }, removeListener(callback) { if (runtimeRemovalError) throw runtimeRemovalError; if (listener === callback) listener = null; } },
+      id: "soaa-test",
+      onMessage: { addListener(callback) { if (options.registrationError) throw options.registrationError; listener = callback; }, removeListener(callback) { if (runtimeRemovalError) throw runtimeRemovalError; if (listener === callback) listener = null; } },
       sendMessage(message) {
         messages.push(message);
         if (syncMessageError) throw syncMessageError;
@@ -425,4 +426,20 @@ describe("content script YouTube da extensão Firefox", () => {
     assert.equal(runtime.messages.length, 2);
     assert.equal(video.hasListener("pause"), false);
   });
+});
+
+it("interrompe a aula 32 antes de enviar ao runtime já descarregado", () => {
+  const runtime = loadScript({ href: "https://www.youtube.com/watch?v=OGtElTMJidE&list=PLEzCz96wfn4g&index=32" });
+  runtime.browser.runtime.id = undefined;
+  runtime.setClock(10000);
+  [...runtime.intervals.values()][0].callback();
+  assert.equal(runtime.messages.length, 0);
+  assert.equal(runtime.intervals.size, 0);
+  assert.equal(runtime.getListener(), null);
+});
+it("não instala temporizadores se o contexto for perdido durante o registro", () => {
+  const runtime = loadScript({ registrationError: new Error("Extension context invalidated.") });
+  assert.equal(runtime.intervals.size, 0);
+  assert.equal(runtime.documentListeners.size, 0);
+  assert.throws(() => loadScript({ registrationError: new Error("outro erro") }), /outro erro/);
 });

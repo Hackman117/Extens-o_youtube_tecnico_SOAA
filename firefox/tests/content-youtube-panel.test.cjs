@@ -30,7 +30,7 @@ function loadPanel({ href = "https://www.youtube.com/watch?v=calculo-1&list=play
   const window = dom.window;
   window.setInterval = windowSetInterval;
   window.clearInterval = (id) => { if (intervals.delete(id)) clearedIntervals += 1; };
-  const browser = { runtime: { sendMessage(message) {
+  const browser = { runtime: { id: "soaa-test", sendMessage(message) {
     calls.push(message);
     const response = responses[message.type];
     return Promise.resolve(typeof response === "function" ? response(message) : response ?? { ok: true });
@@ -43,7 +43,7 @@ function loadPanel({ href = "https://www.youtube.com/watch?v=calculo-1&list=play
   };
   const source = fs.existsSync(scriptPath) ? fs.readFileSync(scriptPath, "utf8") : "";
   vm.runInNewContext(source, sandbox, { filename: scriptPath });
-  active = { dom, window, video, calls, intervals, clearedIntervals: () => clearedIntervals, setHref: (value) => { window.history.pushState({}, "", value); window.document.dispatchEvent(new window.Event("yt-navigate-finish")); } };
+  active = { dom, window, video, browser, calls, intervals, clearedIntervals: () => clearedIntervals, setHref: (value) => { window.history.pushState({}, "", value); window.document.dispatchEvent(new window.Event("yt-navigate-finish")); } };
   return active;
 }
 
@@ -782,4 +782,32 @@ it("salva a playlist ou ambos com a matéria já selecionada", async () => {
     assert.equal(result.payload.videoId, scope === "both" ? "calculo-1" : null);
   }
   runtime.window.close();
+});
+
+it("orienta recarregar a aba e interrompe consultas após atualização da extensão", async () => {
+  const runtime = loadPanel({ responses: {
+    "soaa:study:panel-state": () => { throw new Error("Extension context invalidated."); }
+  } });
+  const panel = shadow(runtime);
+  panel.querySelector("[data-soaa-launcher]").click();
+  await flush();
+  assert.equal(runtime.intervals.size, 0);
+  assert.match(panel.querySelector("[data-soaa-status]").textContent, /Recarregue a aba/);
+  runtime.window.close();
+});
+
+it("não envia ao painel sem runtime e aceita rejeição textual de contexto inválido", async () => {
+  for (const missing of [true, false]) {
+    const runtime = loadPanel({ responses: {
+      "soaa:study:panel-state": () => Promise.reject("Extension context invalidated.")
+    } });
+    if (missing) runtime.browser.runtime = undefined;
+    const panel = shadow(runtime);
+    panel.querySelector("[data-soaa-launcher]").click();
+    await flush();
+    assert.equal(runtime.calls.length, missing ? 0 : 1);
+    assert.equal(runtime.intervals.size, 0);
+    assert.match(panel.querySelector("[data-soaa-status]").textContent, /Recarregue a aba/);
+    runtime.window.close();
+  }
 });

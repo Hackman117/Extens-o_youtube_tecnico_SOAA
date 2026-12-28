@@ -406,3 +406,8 @@ TrackMyCourse · primeira integração entregue com backup v1, conclusão por pl
   - Suítes completas em processos separados: `node --test --test-concurrency=1 firefox/tests/*.test.cjs` → **507/507 pass** (24 suítes); `node --test --test-concurrency=1 chromium-edge/tests/*.test.cjs` → **511/511 pass** (25 suítes).
 - Validação em Chromium 150.0.7871.181 e Firefox 140.15.0 headless reais: carregou a extensão de cada variante em perfil temporário (em Firefox, instalação temporária via Selenium/WebDriver BiDi) e abriu uma playlist pública do YouTube com as cópias oculta e visível do contador (`Computer ScienceCrashCourse1 / 411 / 41`); ao abrir o painel, o contador exibiu “Aula 3 de 41” nas duas variantes, sem `pageerror`.
 - [ ] Confirmar visualmente em Firefox e Edge/Chrome não-headless o contador em playlist privada, embaralhada e com mais de mil aulas, além da retomada e do painel aberto antes de a lista carregar; esta rodada usou Chromium 150 e Firefox 140.15.0 headless reais em playlist pública.
+
+## YouTube · contexto invalidado
+
+- [x] Encerrar o rastreamento quando o identificador da extensão desaparecer ou o registro do listener for invalidado. Interromper as consultas do painel e orientar a recarga da aba.
+- [ ] Validar a recuperação em perfil de uso diário com playlist privada e o navegador atualizado.

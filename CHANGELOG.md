@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## YouTube · atualização com aula aberta
+
+O rastreador verifica a disponibilidade da extensão antes de transmitir o progresso e trata a perda do contexto na inicialização. O painel interrompe as consultas e avisa quando a aba precisa ser recarregada.
+
 ## 28/12/2026 · limpeza após recarga da extensão
 
 - O content script do YouTube agora envolve `browser.runtime.sendMessage` de forma que captura tanto exceção síncrona quanto rejeição assíncrona; ao receber `Extension context invalidated`, remove timers, observer e listeners e passa a ignorar os callbacks antigos. Isso evita o erro repetido no console e libera referências da página depois que a extensão é recarregada.

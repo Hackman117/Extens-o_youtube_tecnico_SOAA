@@ -161,12 +161,22 @@
     renderSelectors();
   }
 
+  async function sendPanelMessage(message) {
+    try {
+      if (browser.runtime?.id) return await browser.runtime.sendMessage(message);
+    } catch (error) {
+      if (!/extension context invalidated/i.test(String(error?.message || error))) throw error;
+    }
+    stopPolling();
+    throw new Error("Extensão atualizada. Recarregue a aba para retomar o acompanhamento.");
+  }
+
   async function refresh() {
     if (!opened || !isWatchPage()) return;
     statusText = "Conectando ao SOAA…";
     render();
     try {
-      const response = await browser.runtime.sendMessage({ type: "soaa:study:panel-state", video: videoMetadata() });
+      const response = await sendPanelMessage({ type: "soaa:study:panel-state", video: videoMetadata() });
       if (!opened) return;
       if (!response?.ok) throw new Error(response?.error || "Não foi possível carregar o contexto.");
       context = response;
@@ -224,7 +234,7 @@
     }
     const video = videoMetadata();
     try {
-      const result = await browser.runtime.sendMessage({ type: "soaa:study:note", payload: {
+      const result = await sendPanelMessage({ type: "soaa:study:note", payload: {
         kind: "note", title: video.title, url: video.url, content, videoId: video.videoId || null,
         playlistId: video.playlistId || null, timestampSeconds: video.currentTime,
         subjectId: context?.subject?.id ?? null, roadmapId: context?.course?.id ?? null
@@ -273,7 +283,7 @@
       }
     };
     try {
-      const result = await browser.runtime.sendMessage({ type: "soaa:study:note", payload });
+      const result = await sendPanelMessage({ type: "soaa:study:note", payload });
       if (!result?.ok) {
         statusText = result?.queued
           ? `SOAA offline · motivo salvo localmente (${result?.error || "ponte indisponível"})`
@@ -322,7 +332,7 @@
     statusText = "Salvando vínculo no SOAA…";
     render();
     try {
-      const result = await browser.runtime.sendMessage({ type: "soaa:study:associate", payload });
+      const result = await sendPanelMessage({ type: "soaa:study:associate", payload });
       if (!result?.ok) {
         if (result?.queued) {
           context = { ...context, subject, course };
@@ -349,7 +359,7 @@
       return;
     }
     try {
-      const result = await browser.runtime.sendMessage({
+      const result = await sendPanelMessage({
         type: "soaa:focus:command", action, mode,
         subjectId: context?.subject?.id,
         subjectName: context?.subject?.name,

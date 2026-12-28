@@ -193,3 +193,7 @@ Veja também a proposta de [pesquisa por grade e montagem de playlists grandes](
 ## Aulas do dia
 
 Na Biblioteca, abra **Aulas do dia**, escolha a data e expanda a aula. **Continuar aula** usa o último contexto daquele dia. **Continuar playlist** abre a última aula registrada na lista. **Continuar videoaula** usa o tempo avulso, quando disponível. Remover ou limpar a agenda preserva os pontos de estudo. No painel do YouTube, escolha o alcance do vínculo antes de selecionar a matéria ou clique em **Salvar vínculo**. A agenda local guarda até 2.000 pontos por perfil e começa a ser preenchida após a atualização.
+
+## Depois de atualizar a extensão
+
+Se o painel pedir para recarregar a aba, confirme que a extensão está ativa e pressione **Ctrl+R** na aba do YouTube. Em uma aba antiga, o acompanhamento pode parar até a recarga. A extensão não recarrega a página automaticamente.

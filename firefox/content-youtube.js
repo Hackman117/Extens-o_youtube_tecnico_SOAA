@@ -38,6 +38,10 @@
 
   function sendRuntimeMessage(message) {
     try {
+      if (!browser.runtime?.id) {
+        stopTrackingAfterInvalidation();
+        return false;
+      }
       const result = browser.runtime.sendMessage(message);
       if (result && typeof result.catch === "function") result.catch(handleMessageError);
       return true;
@@ -154,7 +158,13 @@
     }
     return undefined;
   }
-  browser.runtime.onMessage.addListener(onRuntimeMessage);
+  try {
+    browser.runtime.onMessage.addListener(onRuntimeMessage);
+  } catch (error) {
+    handleMessageError(error);
+    if (!contextInvalidated) throw error;
+    return;
+  }
 
   document.addEventListener("yt-navigate-finish", syncPage);
   function onPageHide() {
