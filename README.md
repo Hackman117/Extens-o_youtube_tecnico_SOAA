@@ -166,6 +166,10 @@ Consulte as [regras gerais para agentes](AGENTS.md), as regras específicas de [
 
 ## Testes
 
+### Testar reconexão antes de publicar
+
+No Windows com Node, Chrome, Edge e Firefox instalados, execute `npm ci --prefix qa` e depois `node --test qa/connection.test.cjs qa/panel.test.cjs`. O primeiro teste usa perfis temporários e um serviço local de teste com uma nota fictícia. Aguarde o alarme de reconexão, que dispara a cada minuto. O segundo simula 50 ciclos de navegação por navegador.
+
 Requer Node.js 22 ou superior e npm.
 
 ```powershell

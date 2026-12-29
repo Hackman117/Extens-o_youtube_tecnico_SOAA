@@ -23,7 +23,14 @@ function instrument() {
   let calls = 0;
   const video=document.querySelector("video");
   Object.defineProperties(video,{currentTime:{value:300},duration:{value:600}});
-  window.browser = {storage:{local:{get:async()=>({}),set:async()=>{}}},runtime:{async sendMessage(message) {
+  const panelListeners = new Set();
+  window.browser = {storage:{local:{get:async()=>({}),set:async()=>{}}},runtime:{
+    id:"soaa-test",
+    onMessage:{
+      addListener(listener){panelListeners.add(listener);},
+      removeListener(listener){panelListeners.delete(listener);}
+    },
+    async sendMessage(message) {
     if (message.type === "soaa:study:panel-state") calls++;
     return {ok:true, connected:true, subject:{id:1,name:"Eletrônica"}};
   }}};
@@ -33,6 +40,7 @@ function instrument() {
   };
   const check = (expectedHosts, expectedTimers) => {
     const roots = document.querySelectorAll("#soaa-study-panel-root");
+    if (panelListeners.size !== expectedHosts) throw Error("Unexpected panel listeners: "+panelListeners.size);
     if (roots.length !== expectedHosts || timers.size !== expectedTimers) {
       throw Error("Painéis: "+roots.length+" · intervalos: "+timers.size);
     }

@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## Verificação da conexão em navegadores reais
+
+A suíte de QA testa reconexão automática, entrega única da nota pendente e remoção do ouvinte do painel ao sair da aula em Chrome, Edge e Firefox.
+
 ## Conexão automática com o SOAA
 
 A extensão tenta reconectar ao salvar o pareamento e ao sair do modo demo. O diagnóstico permite repetir a tentativa e diferencia código recusado, aplicativo indisponível e versão antiga. Consultas de leitura bloqueadas por ausência de Origin podem usar o transporte POST autenticado do SOAA atualizado.

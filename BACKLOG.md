@@ -428,3 +428,10 @@ TrackMyCourse · primeira integração entregue com backup v1, conclusão por pl
 ### Referências de integração
 
 O [Kaspersky Password Manager](https://support.kaspersky.com/help/kpm/win10.2/en-us/86788.htm) foi referência de uso. O [KeePassXC-Browser](https://github.com/keepassxreboot/keepassxc-browser), GPL-3.0, tem [lógica de reconexão](https://github.com/keepassxreboot/keepassxc-browser/blob/develop/keepassxc-browser/background/keepass.js) e [testes](https://github.com/keepassxreboot/keepassxc-browser/actions). A extensão SOAA mantém a ponte local autenticada existente. O [Native Messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging) exigiria instalar e registrar um conector nativo por navegador. Não houve cópia de código ou nova permissão.
+
+## Verificação da reconexão após reiniciar a ponte
+
+- [x] Chrome, Edge e Firefox com perfis temporários, token de teste e banco SQLite temporário. A ponte foi compilada com a função `serve_extension_bridge` e os módulos Rust do SOAA 0.1.2, em processo isolado, sem abrir o aplicativo gráfico. Uma nota enviada durante a queda ficou na fila. Reiniciar a ponte com o mesmo pareamento resultou em fila vazia, uma única linha gravada e presença confirmada. Uma nova consulta periódica sucedeu em cada perfil.
+- [x] A regressão em `qa/connection.test.cjs` usa um servidor de teste em porta aleatória. Ela verifica a conexão sem clique e a entrega única da nota. A verificação com Rust e SQLite foi separada.
+- [x] Em 50 ciclos por navegador, `qa/panel.test.cjs` verifica que o painel mantém apenas um ouvinte para reabertura durante a aula e libera esse ouvinte ao sair.
+- [x] A cópia limpa de `e2985ef` passou em 1.088 testes Node. Os 1.104 testes no diretório de trabalho incluíam alterações locais do leitor de PDF.
