@@ -1,0 +1,30 @@
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const path=require("node:path");
+const {Builder}=require("selenium-webdriver");
+const firefox=require("selenium-webdriver/firefox");
+
+test("Firefox · abre o popup da barra e exibe o logo do SOAA",async t=>{
+  const options=new firefox.Options().addArguments("-headless");
+  const service=new firefox.ServiceBuilder().addArguments("--allow-system-access");
+  const driver=await new Builder().forBrowser("firefox").setFirefoxOptions(options).setFirefoxService(service).build();
+  t.after(()=>driver.quit());
+  const id=await driver.installAddon(path.resolve(__dirname,"../firefox"),true);
+  await driver.setContext("chrome");
+  const widget=id.replace(/[^a-z0-9_-]/gi,"_")+"-browser-action";
+  const run=script=>driver.executeScript(script,widget);
+  await driver.wait(()=>run("return !!document.getElementById(arguments[0])"),10000);
+  const pos=await run("return document.getElementById(arguments[0]).closest('toolbar')?.id");
+  assert.equal(pos,"nav-bar");
+  await run("document.getElementById(arguments[0]).querySelector('toolbarbutton').click()");
+  await driver.wait(()=>run("return !!document.querySelector('panel[panelopen] browser.webextension-popup-browser')"),6000);
+  const url=await driver.wait(()=>run("return document.querySelector('panel[panelopen] browser.webextension-popup-browser')?.currentURI.spec.match(/^moz-extension:.*popup[.]html$/)?.[0]"),5000);
+  await driver.executeScript("gBrowser.selectedTab=gBrowser.addTab(arguments[0],{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()})",url);
+  await driver.setContext("content");
+  await driver.switchTo().window((await driver.getAllWindowHandles()).at(-1));
+  await driver.wait(async()=>await driver.getCurrentUrl()===url,5000);
+  assert.ok(await driver.executeScript("return document.querySelector('.brand img')?.naturalWidth > 0"),"Logo ausente");
+  await driver.executeScript("document.querySelector('#connection-indicator').click()");
+  assert.equal(await driver.executeScript("return document.querySelector('#connection-diagnostics').hidden"),false);
+  assert.ok(await driver.executeScript("return browser.commands.getAll().then(cs=>cs.some(c=>c.name==='_execute_action' && c.shortcut==='Alt+Shift+S'))"));
+});

@@ -1,5 +1,11 @@
 # YouTube Técnico → SOAA (extensão Firefox)
 
+## Abrir o painel no Firefox 2.3.1
+
+Na aba da aula, pressione **Alt + Shift + S**. Se o botão estiver oculto, procure **YouTube Técnico → SOAA** no menu de extensões e fixe-o na barra. Em **about:addons**, as opções da extensão também oferecem **Abrir painel SOAA** em outra aba para consultar o diagnóstico.
+
+Se a instalação temporária sumiu após reiniciar o Firefox, carregue **firefox/manifest.json** em **about:debugging#/runtime/this-firefox**. Se já estiver na lista, clique em **Recarregar**. Atualize as abas antigas com **F5** para renovar o canal de comunicação. O Firefox permite personalizar atalhos no gerenciador de extensões.
+
 ## Leitura de documentação e PDF
 
 A extensão salva posição de rolagem de páginas web, oferece retomada por banner e envia checkpoints ao SOAA local. PDFs servidos dentro de uma página (por exemplo, leitores PDF.js) são registrados no banco SQLite com página atual, total conhecido, matéria/curso e anotações por página. A fila de `browser.storage.local` retransmite os POSTs quando o SOAA volta a responder.

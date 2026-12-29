@@ -120,6 +120,15 @@ describe("painel contextual YouTube SOAA", () => {
     assert.equal(runtime.calls.at(-1).action, "pause");
   });
 
+  if (!root.includes("chromium-edge")) it("orienta a atualizar uma aula que perdeu o canal da extensão", async () => {
+    const runtime = loadPanel({ responses: {
+      "soaa:study:panel-state": { ok: false, error: "Could not establish connection. Receiving end does not exist." }
+    } });
+    shadow(runtime).querySelector("[data-soaa-launcher]").click();
+    await flush();
+    assert.match(shadow(runtime).querySelector("[data-soaa-status]").textContent, /F5.*about:addons/);
+  });
+
   it("apresenta falha de conexão e falha ao salvar sem descartar o texto", async () => {
     const runtime = loadPanel({ responses: {
       "soaa:study:panel-state": { ok: false, error: "SOAA offline" },

@@ -1,5 +1,10 @@
 # Backlog da extensão SOAA
 
+## Acesso ao painel do Firefox
+
+- [x] Abrir pela barra, registrar Alt + Shift + S e oferecer acesso pelas opções. Verificar com `node --test qa/firefox-popup.test.cjs` em perfil temporário.
+- [ ] Validar a fixação em um perfil existente com a barra personalizada e testar a distribuição assinada após reiniciar o navegador.
+
 ## Conexão persistente com o SOAA Desktop — implementado
 
 - [x] Separar claramente o **login/pareamento local SOAA** do OAuth Google e adicionar **Conectar ao SOAA Desktop** nas opções. O botão valida `/api/extension/status` e mostra sucesso, token recusado ou Desktop indisponível.

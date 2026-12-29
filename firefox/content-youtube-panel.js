@@ -286,7 +286,9 @@
       statusText = response.connected ? "Conectado ao SOAA" : response.demo ? "Modo demo" : "SOAA desconectado";
     } catch (error) {
       context = null;
-      statusText = String(error?.message || error || "SOAA offline");
+      statusText = /receiving end does not exist|extension context invalidated/i.test(String(error?.message || error))
+        ? "A aba perdeu contato com a extensão. Atualize a aula com F5. Se persistir, confira a extensão em about:addons."
+        : String(error?.message || error || "SOAA offline");
     }
     render();
   }

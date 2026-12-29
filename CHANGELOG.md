@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## Firefox 2.3.1
+
+O painel abre com **Alt + Shift + S** e pelas opções. O cabeçalho exibe o ícone da extensão. Aulas abertas antes da atualização orientam a usar F5 quando perdem contato com a extensão.
+
 ## Verificação da conexão em navegadores reais
 
 A suíte de QA testa reconexão automática, entrega única da nota pendente e remoção do ouvinte do painel ao sair da aula em Chrome, Edge e Firefox.

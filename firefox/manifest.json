@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YouTube Técnico → SOAA",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "Acompanha vídeo, documentação web e leitura de PDFs com sincronização local com o SOAA.",
   "browser_specific_settings": {
     "gecko": {
@@ -62,6 +62,9 @@
     "open_in_tab": true
   },
   "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Alt+Shift+S" }
+    },
     "capture-playlist": {
       "suggested_key": {
         "default": "Ctrl+Shift+Y"

@@ -14,7 +14,7 @@ describe(`contratos de manifesto, páginas e catálogo (${isChromium ? "Chromium
   it("manifesto tem permissões mínimas, assets existentes e docs alinhados", () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
     assert.equal(manifest.manifest_version, 3);
-    assert.equal(manifest.version, "2.3.0");
+    assert.equal(manifest.version, isChromium ? "2.3.0" : "2.3.1");
 
     // Nunca permitir acesso HTTP irrestrito a qualquer porta local.
     for (const permission of manifest.host_permissions) {
