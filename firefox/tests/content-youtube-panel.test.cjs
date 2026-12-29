@@ -14,7 +14,7 @@ let active;
 function flush() { return new Promise((resolve) => setImmediate(resolve)); }
 function shadow(runtime) { return runtime.window.document.querySelector("#soaa-study-panel-root")?.shadowRoot; }
 
-function loadPanel({ href = "https://www.youtube.com/watch?v=calculo-1&list=playlist-1", responses = {}, videoMarkup = "<div id='movie_player'><video class='html5-main-video'></video></div>", videoTime = 42, videoDuration = 600, title = "Cálculo I - YouTube" } = {}) {
+function loadPanel({ prefs = {}, href = "https://www.youtube.com/watch?v=calculo-1&list=playlist-1", responses = {}, videoMarkup = "<div id='movie_player'><video class='html5-main-video'></video></div>", videoTime = 42, videoDuration = 600, title = "Cálculo I - YouTube" } = {}) {
   const dom = new JSDOM(`<!doctype html><html><head><title>${title}</title></head><body>${videoMarkup}<div id='secondary'></div></body></html>`, { url: href, pretendToBeVisual: true });
   const video = dom.window.document.querySelector("video");
   if (video) Object.defineProperties(video, {
@@ -35,6 +35,10 @@ function loadPanel({ href = "https://www.youtube.com/watch?v=calculo-1&list=play
     const response = responses[message.type];
     return Promise.resolve(typeof response === "function" ? response(message) : response ?? { ok: true });
   } } };
+  let receive;
+  browser.storage = { local: { get: async () => ({...prefs}), set: async data => Object.assign(prefs,data) } };
+  browser.runtime.onMessage = { addListener(fn) { receive = fn; }, removeListener() { receive = null; } };
+  browser.receive = (...args) => receive(...args);
   const sandbox = {
     browser, document: window.document, window, location: window.location, URL, Number, Math, Date, String,
     setInterval(callback, delay) { const id = nextInterval++; intervals.set(id, { callback, delay }); return id; },
@@ -810,4 +814,74 @@ it("não envia ao painel sem runtime e aceita rejeição textual de contexto inv
     assert.match(panel.querySelector("[data-soaa-status]").textContent, /Recarregue a aba/);
     runtime.window.close();
   }
+});
+
+it("move o SOAA, lembra a posição, oculta e restaura pelo popup", async () => {
+  const prefs = {};
+  const r = loadPanel({prefs});
+  await flush();
+  const root = shadow(r);
+  const dock = root.querySelector(".dock");
+  const grip = root.querySelector("[data-move]");
+  const pointer = (name,x,y) => grip.dispatchEvent(new r.window.PointerEvent(name,{clientX:x,clientY:y,pointerId:2}));
+  pointer("pointerdown",10,10);
+  pointer("pointermove",140,90);
+  pointer("pointerup",140,90);
+  assert.equal(dock.style.left,"130px");
+  assert.equal(dock.style.top,"80px");
+  root.querySelector("[data-soaa-launcher]").click();
+  root.querySelector("[data-hide]").click();
+  assert.ok(dock.hidden);
+  assert.equal(r.intervals.size,0);
+  r.window.close();
+  const next = loadPanel({prefs});
+  await flush();
+  const saved = shadow(next).querySelector(".dock");
+  assert.equal(saved.hidden,true);
+  next.browser.receive({type:"unrelated"});
+  assert.equal(saved.style.top,"80px");
+  next.browser.receive({type:"soaa:study:show-panel"},{},result=>assert.equal(result.ok,true));
+  assert.equal(saved.hidden,false);
+  assert.equal(shadow(next).querySelector(".panel").hidden,false);
+  Object.defineProperty(next.window.document,"fullscreenElement",{value:next.video,configurable:true});
+  next.window.document.dispatchEvent(new next.window.Event("fullscreenchange"));
+  assert.equal(saved.hidden,true);
+  assert.equal(next.intervals.size,0);
+  next.browser.receive({type:"soaa:study:show-panel"},{},result=>assert.match(result.error,/tela cheia/));
+  Object.defineProperty(next.window.document,"fullscreenElement",{value:null});
+  next.window.document.dispatchEvent(new next.window.Event("fullscreenchange"));
+  assert.equal(saved.hidden,false);
+  const grip2=saved.querySelector("[data-move]");
+  grip2.dispatchEvent(new next.window.KeyboardEvent("keydown",{key:"ArrowDown"}));
+  assert.equal(saved.style.top,"96px");
+  next.window.innerWidth=96;
+  next.window.dispatchEvent(new next.window.Event("resize"));
+  assert.ok(parseFloat(saved.style.left)<96);
+  next.window.close();
+});
+
+it("limita o painel ao mover para baixo, ignora outros ponteiros e suporta voltar à página", async () => {
+  const r = loadPanel({prefs:{soaaYoutubeDock:{x:900,y:710}}});
+  await flush();
+  const root=shadow(r);
+  const grip=root.querySelector("[data-move]");
+  assert.equal(root.querySelector(".panel").style.top,"auto");
+  const send=(type,id,button=0)=>grip.dispatchEvent(new r.window.PointerEvent(type,{button,pointerId:id}));
+  send("pointerdown",1,2);
+  send("pointermove",1);
+  send("pointerup",1);
+  send("pointerdown",2);
+  send("pointermove",3);
+  send("pointerup",3);
+  send("pointercancel",2);
+  grip.dispatchEvent(new r.window.KeyboardEvent("keydown",{key:"Escape"}));
+  assert.equal(root.querySelector(".dock").style.top,"710px");
+  for(let i=0;i<2;i++) r.browser.receive({type:"soaa:study:show-panel"},{},result=>assert.ok(result.ok));
+  assert.equal(r.intervals.size,1);
+  r.window.dispatchEvent(new r.window.PageTransitionEvent("pagehide",{persisted:true}));
+  assert.ok(shadow(r));
+  r.setHref("https://www.youtube.com/");
+  r.window.dispatchEvent(new r.window.Event("resize"));
+  assert.equal(r.browser.receive({type:"soaa:study:show-panel"}),undefined);
+  r.window.close();
 });

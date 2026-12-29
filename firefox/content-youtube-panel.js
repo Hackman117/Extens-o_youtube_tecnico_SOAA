@@ -36,6 +36,98 @@
     return hours ? `${hours}:${String(minutes).padStart(2, "0")}:${String(remaining).padStart(2, "0")}` : `${String(minutes).padStart(2, "0")}:${String(remaining).padStart(2, "0")}`;
   }
 
+  const dockKey = "soaaYoutubeDock";
+  let placement = {};
+  let changed = false;
+
+  function placeDock() {
+    if (!shadow) return;
+    const dock = shadow.querySelector(".dock");
+    const panel = shadow.querySelector(".panel");
+    dock.hidden = Boolean(placement.hidden || document.fullscreenElement);
+    if (dock.hidden && opened) closePanel();
+    const maxX = Math.max(8, window.innerWidth - dock.offsetWidth - 8);
+    const maxY = Math.max(8, window.innerHeight - dock.offsetHeight - 8);
+    const x = Math.max(8, Math.min(maxX, placement.x ?? maxX - 10));
+    const y = Math.max(8, Math.min(maxY, placement.y ?? 68));
+    dock.style.left = x + "px";
+    dock.style.top = y + "px";
+    const above = y > maxY / 2;
+    panel.style.left = Math.max(8, Math.min(x, window.innerWidth - 348)) + "px";
+    panel.style.right = "auto";
+    panel.style.top = above ? "auto" : (y + dock.offsetHeight + 8) + "px";
+    panel.style.bottom = above ? (window.innerHeight - y + 8) + "px" : "auto";
+    panel.style.maxHeight = Math.max(0, Math.min(720, (above ? y : maxY - y) - 16)) + "px";
+  }
+
+  async function saveDock() {
+    changed = true;
+    placeDock();
+    try { await browser.storage.local.set({ [dockKey]: placement }); }
+    catch { /* A posição continua disponível nesta aba. */ }
+  }
+
+  function installDock(button, panel, style) {
+    const dock = document.createElement("div");
+    dock.className = "dock";
+    dock.innerHTML = '<button type="button" data-move aria-label="Mover SOAA" title="Arraste ou use as setas para mover">⠿</button><button type="button" data-hide aria-label="Ocultar SOAA" title="Ocultar · reabra em Estudo no menu da extensão">×</button>';
+    const hide = dock.querySelector("[data-hide]");
+    dock.insertBefore(button, hide);
+    shadow.append(style, dock, panel);
+    hide.onclick = () => {
+      placement = { ...placement, hidden: true };
+      void saveDock();
+    };
+    const grip = dock.querySelector("[data-move]");
+    let drag;
+    grip.onpointerdown = e => {
+      if (e.button !== 0) return;
+      const rect = dock.getBoundingClientRect();
+      drag = { id: e.pointerId, dx: e.clientX - rect.left, dy: e.clientY - rect.top };
+      grip.setPointerCapture?.(e.pointerId);
+    };
+    grip.onpointermove = e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      placement = { x: e.clientX - drag.dx, y: e.clientY - drag.dy };
+      changed = true;
+      placeDock();
+    };
+    grip.onpointerup = grip.onpointercancel = grip.onlostpointercapture = e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      drag = null;
+      void saveDock();
+    };
+    grip.onkeydown = e => {
+      const delta = {ArrowLeft:[-16,0],ArrowRight:[16,0],ArrowUp:[0,-16],ArrowDown:[0,16]}[e.key];
+      if (!delta) return;
+      e.preventDefault();
+      placement = { x: parseFloat(dock.style.left) + delta[0], y: parseFloat(dock.style.top) + delta[1] };
+      void saveDock();
+    };
+  }
+
+  function showDock(message, _sender, reply) {
+    if (message?.type !== "soaa:study:show-panel" || !shadow) return;
+    if (document.fullscreenElement) {
+      reply({ ok: false, error: "Saia da tela cheia e tente novamente." });
+      return;
+    }
+    placement = { ...placement, hidden: false };
+    void saveDock();
+    if (!opened) openPanel();
+    reply({ ok: true });
+  }
+
+  async function restoreDock() {
+    try {
+      const saved = (await browser.storage.local.get(dockKey))[dockKey];
+      if (saved && !changed) {
+        placement = saved;
+        placeDock();
+      }
+    } catch { /* Sem armazenamento, usar a posição padrão. */ }
+  }
+
   function addHost() {
     if (host || !document.body) return;
     host = document.createElement("div");
@@ -44,8 +136,15 @@
     const style = document.createElement("style");
     style.textContent = `
       :host{all:initial;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;color:#edf3ff}
-      *{box-sizing:border-box} .launcher{position:fixed;right:18px;bottom:94px;z-index:2147483646;border:1px solid #8d7dff;background:linear-gradient(135deg,#6d5ae8,#4b64d7);color:#fff;border-radius:999px;padding:11px 16px;font-size:13px;font-weight:800;letter-spacing:.02em;box-shadow:0 8px 28px #10142c66;cursor:pointer}
-      .launcher:hover{filter:brightness(1.12);transform:translateY(-1px)} .launcher:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px solid #a8d4ff;outline-offset:2px}
+      *{box-sizing:border-box}
+      .dock{position:fixed;display:flex;align-items:center;z-index:2147483646;background:linear-gradient(135deg,#5747ce,#3955be);border:1px solid #978afa;border-radius:20px;box-shadow:0 3px 14px #10142c44;user-select:none}
+      .dock[hidden]{display:none}
+      .dock button{background:none;border:0;color:white;cursor:pointer;font:700 12px system-ui;padding:0 4px;height:32px;border-radius:16px}
+      .dock button:hover{background:#ffffff22}
+      .dock [data-move],.dock [data-hide]{width:30px;font-size:18px}
+      .dock [data-move]{cursor:grab;touch-action:none}
+      .dock [data-move]:active{cursor:grabbing}
+      .launcher:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px solid #a8d4ff;outline-offset:2px}
       .panel{position:fixed;right:18px;bottom:145px;z-index:2147483646;width:min(340px,calc(100vw - 28px));max-height:min(76vh,720px);overflow:auto;border:1px solid #344865;border-radius:18px;background:linear-gradient(155deg,#111e30,#0b1422 82%);box-shadow:0 18px 64px #000a;padding:18px;display:grid;gap:14px;color:#eaf1fb;font-size:13px}
       .panel[hidden]{display:none}.head{display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{display:grid;gap:3px}.eyebrow{margin:0;color:#91a5c1;font-size:9px;letter-spacing:.14em;font-weight:850;text-transform:uppercase}.title{margin:0;font-size:17px;letter-spacing:-.025em}.close{width:32px;height:32px;border-radius:9px;border:1px solid #2a3b53;background:#152238;color:#aebdd1;font-size:18px;cursor:pointer}
       .status{display:flex;align-items:center;gap:8px;padding:9px 11px;border:1px solid #2a3b53;border-radius:10px;background:#101d2d;color:#b5c4d8;font-size:11px}.dot{width:7px;height:7px;flex:none;border-radius:50%;background:#fbba5b;box-shadow:0 0 10px currentColor}.status.connected .dot{background:#4dd5a4}.status.error .dot{background:#ff768b}
@@ -71,8 +170,9 @@
       <section class="section"><label class="section-label" for="soaa-panel-note">Brain Dump da aula</label><textarea class="note" id="soaa-panel-note" data-soaa-note maxlength="4000" placeholder="Dúvida, ideia ou resumo da aula…"></textarea><div class="actions"><button class="action primary" type="button" data-soaa-save-note>Salvar nota vinculada</button></div></section>
       <section class="section"><label class="section-label" for="soaa-panel-stop-reason">Por que parei? (opcional)</label><input class="selector" id="soaa-panel-stop-reason" type="text" maxlength="240" data-soaa-stop-reason placeholder="Ex.: dúvida no exercício, fim do bloco, pausa." /><div class="actions"><button class="action" type="button" data-soaa-save-stop-reason>Salvar por que parei</button></div></section>
       <div class="commitment" data-soaa-commitment hidden></div><small class="foot">O SOAA acompanha o vídeo visível. Reprodução e interações do YouTube continuam sob seu controle.</small>`;
-    shadow.append(style, button, panel);
+    installDock(button, panel, style);
     document.body.appendChild(host);
+    placeDock();
     button.addEventListener("click", togglePanel);
     panel.querySelector(".close").addEventListener("click", closePanel);
     panel.querySelector("[data-soaa-resume]").addEventListener("click", resumeVideo);
@@ -393,8 +493,17 @@
     if (opened) void refresh();
   }
 
+  window.addEventListener("resize", placeDock);
+  document.addEventListener("fullscreenchange", placeDock);
+  browser.runtime.onMessage?.addListener(showDock);
+  void restoreDock();
   document.addEventListener("yt-navigate-finish", syncRoute);
-  window.addEventListener("pagehide", () => {
+  window.addEventListener("pagehide", event => {
+    if (event.persisted) return;
+    window.removeEventListener("resize", placeDock);
+    document.removeEventListener("fullscreenchange", placeDock);
+    document.removeEventListener("yt-navigate-finish", syncRoute);
+    try { browser.runtime.onMessage?.removeListener(showDock); } catch { /* extensão recarregada */ }
     closePanel();
     host?.remove();
     host = null;

@@ -197,3 +197,7 @@ Na Biblioteca, abra **Aulas do dia**, escolha a data e expanda a aula. **Continu
 ## Depois de atualizar a extensão
 
 Se o painel pedir para recarregar a aba, confirme que a extensão está ativa e pressione **Ctrl+R** na aba do YouTube. Em uma aba antiga, o acompanhamento pode parar até a recarga. A extensão não recarrega a página automaticamente.
+
+## Mover ou ocultar o botão SOAA no YouTube
+
+Arraste a alça **⠿** à esquerda de **SOAA · estudar** ou selecione a alça com Tab e use as setas. O painel acompanha o botão. O **×** do painel recolhe o conteúdo. O **×** ao lado do atalho esconde os dois sem interromper o registro do progresso. Para reabrir, clique no ícone da extensão e escolha **Estudo → Mostrar SOAA na página**. A posição e a visibilidade ficam salvas no perfil do navegador. Em tela cheia do player, o atalho fica oculto até você sair desse modo.

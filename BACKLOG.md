@@ -411,3 +411,9 @@ TrackMyCourse · primeira integração entregue com backup v1, conclusão por pl
 
 - [x] Encerrar o rastreamento quando o identificador da extensão desaparecer ou o registro do listener for invalidado. Interromper as consultas do painel e orientar a recarga da aba.
 - [ ] Validar a recuperação em perfil de uso diário com playlist privada e o navegador atualizado.
+
+## Atalho flutuante no YouTube
+
+- [x] Mover por arraste e teclado, ocultar, reabrir pelo popup e lembrar a preferência. Ocultar durante a tela cheia do player.
+- [x] Chrome e Edge em perfil temporário com página simulada de aula. Conferidos arraste, ocultação, persistência após recarga, comando de reabertura e tela cheia.
+- [ ] Conferir o atalho no Firefox real e no YouTube com a conta do estudante.

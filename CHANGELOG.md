@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## YouTube · botão de estudo móvel
+
+O atalho começa no alto da página e pode ser movido ou ocultado. O comando **Mostrar SOAA na página** na aba **Estudo** recupera o painel. A tela cheia do player fica livre do atalho.
+
 ## YouTube · atualização com aula aberta
 
 O rastreador verifica a disponibilidade da extensão antes de transmitir o progresso e trata a perda do contexto na inicialização. O painel interrompe as consultas e avisa quando a aba precisa ser recarregada.

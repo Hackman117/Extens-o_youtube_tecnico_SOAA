@@ -317,6 +317,16 @@ async function setupStudyPanel() {
   const nodeSelect = document.getElementById("study-course-node");
   const readingTools = document.getElementById("reading-tools");
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+  const showPanel = document.getElementById("show-youtube-panel");
+  if (/^https:\/\/(?:[\w-]+\.)*youtube\.com\/(?:watch(?:\?|$)|live\/)/.test(tab?.url)) {
+    showPanel.hidden = false;
+    showPanel.onclick = async () => {
+      try {
+        const result = await browser.tabs.sendMessage(tab.id, { type: "soaa:study:show-panel" });
+        showPanel.textContent = result?.ok ? "Painel aberto na página" : result?.error || "Recarregue a aba do YouTube";
+      } catch { showPanel.textContent = "Recarregue a aba do YouTube"; }
+    };
+  }
   if (tab?.cookieStoreId && browser.contextualIdentities) {
     try {
       const identity = await browser.contextualIdentities.get(tab.cookieStoreId);

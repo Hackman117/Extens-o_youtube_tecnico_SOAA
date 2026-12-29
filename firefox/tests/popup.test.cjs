@@ -1526,3 +1526,19 @@ describe(`popup da extensão ${path.basename(root).includes("chromium") ? "Chrom
     assert.equal(el("connection-indicator").getAttribute("aria-expanded"), "false");
   });
 });
+
+it("restaura o SOAA pela aba Estudo e informa quando o YouTube precisa de recarga", async () => {
+  const key = "soaa:study:show-panel";
+  const messages = { [key]: {ok:true}, "soaa:study:metadata":videoMetadata };
+  const app=createPopup({tabMessages:messages,api:studyApi});
+  await settle();
+  const button=el("show-youtube-panel");
+  assert.equal(button.hidden,false);
+  for (const [response,label] of [[{ok:true},/Painel aberto/],[{error:"Saia da tela cheia"},/tela cheia/],[null,/Recarregue/],[new Error("offline"),/Recarregue/]]) {
+    messages[key]=response;
+    button.click();
+    await settle();
+    assert.match(button.textContent,label);
+  }
+  assert.equal(app.tabCalls.filter(call=>call.message.type===key && call.tabId===7).length,4);
+});
