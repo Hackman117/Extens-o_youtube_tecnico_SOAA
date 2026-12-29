@@ -120,6 +120,41 @@ const send = (worker, message) => new Promise((resolve) => {
   }
 });
 
+it("faz heartbeat autenticado ao instalar ou atualizar com o navegador ainda aberto", async () => {
+  const worker = loadWorker({
+    initialState: { settings: { soaaToken: "pareamento-persistente" } },
+    fetchResponses: [{ ok: true, status: 200, data: { ok: true } }]
+  });
+
+  await worker.runtime.onInstalled.listeners[0]({ reason: "update" });
+
+  assert.equal(worker.requests.length, 1);
+  assert.equal(worker.requests[0].url, "http://127.0.0.1:3333/api/extension/status");
+  assert.equal(worker.requests[0].headers.Authorization, "Bearer pareamento-persistente");
+  assert.ok(worker.state.soaaCommStatus.lastOkAt > 0);
+  assert.equal(worker.alarms.filter((alarm) => alarm.name === "soaa-connection-heartbeat").length, 1);
+});
+
+it("repete GET de status como POST de leitura autenticado quando o browser omite Origin", async () => {
+  const worker = loadWorker({
+    initialState: { settings: { soaaToken: "pareamento-persistente" } },
+    fetchResponses: [
+      { ok: false, status: 403, data: { error: "Origem não autorizada" } },
+      { ok: true, status: 200, data: { ok: true } }
+    ]
+  });
+
+  const result = await send(worker, { type: "soaa:study:request", url: "http://127.0.0.1:3333/api/extension/status" });
+
+  assert.equal(result.ok, true);
+  assert.equal(worker.requests.length, 2);
+  assert.equal(worker.requests[0].method, "GET");
+  assert.equal(worker.requests[1].method, "POST");
+  assert.equal(worker.requests[1].headers["X-SOAA-Read"], "1");
+  assert.equal(worker.requests[1].headers.Authorization, "Bearer pareamento-persistente");
+  assert.equal(worker.requests[1].body, undefined);
+});
+
 function loadContentListener(fileName, url, extra = {}) {
   let listener;
   const fullPath = path.join(__dirname, "..", fileName);

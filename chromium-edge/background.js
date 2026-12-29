@@ -61,6 +61,22 @@ async function recordCommSuccess() {
   } catch { /* diagnóstico não pode interromper a comunicação */ }
 }
 
+// Alguns navegadores omitem Origin em GET de uma extensão. A ponte aceita
+// POST sem corpo com este cabeçalho exclusivamente como consulta autenticada.
+const soaaReads = new Set(["status", "focus-state", "recent-context", "subjects", "courses",
+  "association", "material-subject", "doc-progress", "doc-bookmark", "resume-point",
+  "video-progress", "pdf/recent", "pdf/material"].map(path => STUDY_API + "/" + path));
+
+async function requestDesktop(url, options) {
+  const response = await fetch(url, { ...options, redirect: "error" });
+  if (response.status !== 403 || options.method !== "GET" || options.body ||
+      !soaaReads.has(url.split("?")[0])) return response;
+  return fetch(url, {
+    method: "POST", redirect: "error",
+    headers: { ...options.headers, "X-SOAA-Read": "1" }
+  });
+}
+
 async function studyRequest(url, options = {}) {
   let target;
   try {
@@ -68,7 +84,7 @@ async function studyRequest(url, options = {}) {
     if (target.origin !== "http://127.0.0.1:3333" || !target.pathname.startsWith("/api/extension/")) throw new Error("Destino local SOAA não permitido.");
     const { settings = {} } = await browser.storage.local.get("settings");
     if (!settings.soaaToken) throw new Error("Conecte a extensão ao SOAA nas opções.");
-    const response = await fetch(target.href, {
+    const response = await requestDesktop(target.href, {
       method: options.method || "GET",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${settings.soaaToken}` },
       body: options.body || undefined
@@ -249,7 +265,7 @@ async function flushStudyQueue(queue) {
 
 async function heartbeatSoaa() {
   const { settings = {}, extensionDemoEnabled = false } = await browser.storage.local.get(["settings", "extensionDemoEnabled"]);
-  if (extensionDemoEnabled || !settings.soaaToken) return { ok: false, skipped: true };
+  if (extensionDemoEnabled || !settings.soaaToken) return { ok: false, reason: extensionDemoEnabled ? "demo" : "unpaired" };
   const result = await studyRequest(`${STUDY_API}/status`);
   if (!result.ok) return result;
   const { studyRetryQueue = [] } = await browser.storage.local.get("studyRetryQueue");
@@ -257,14 +273,26 @@ async function heartbeatSoaa() {
   return result;
 }
 
+let connecting;
+function reconnectDesktop() {
+  if (!connecting) {
+    connecting = heartbeatSoaa().then(result => {
+      if (result.ok) return { ok: true };
+      if (result.status === 404) return { ok: false, reason: "update" };
+      return { ok: false, reason: result.reason || (result.status === 401 ? "invalid" : "offline") };
+    }).catch(() => ({ ok: false, reason: "offline" })).finally(() => { connecting = null; });
+  }
+  return connecting;
+}
+
 async function initializeSoaaConnection() {
   browser.alarms.create("soaa-connection-heartbeat", { delayInMinutes: 1, periodInMinutes: 1 });
-  try { await heartbeatSoaa(); } catch { /* o alarme tentará novamente quando o desktop estiver disponível */ }
+  await reconnectDesktop();
 }
 
 browser.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === "soaa-connection-heartbeat") {
-    try { await heartbeatSoaa(); } catch { /* o alarme periódico preserva a reconexão após falha */ }
+    await reconnectDesktop();
     return;
   }
   if (alarm.name === "soaa-demo-focus") {
@@ -285,8 +313,8 @@ browser.alarms.onAlarm.addListener(async (alarm) => {
     return;
   }
   if (alarm.name !== "soaa-study-retry") return;
-  const { studyRetryQueue = [] } = await browser.storage.local.get("studyRetryQueue");
-  if (studyRetryQueue.length) await flushStudyQueue(studyRetryQueue);
+  const { studyRetryQueue = [], extensionDemoEnabled } = await browser.storage.local.get(["studyRetryQueue", "extensionDemoEnabled"]);
+  if (!extensionDemoEnabled && studyRetryQueue.length) await flushStudyQueue(studyRetryQueue);
 });
 
 function delay(ms) {
@@ -926,7 +954,7 @@ browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     const query = new URLSearchParams({ url: message.url || "" });
     browser.storage.local.get("settings").then(({ settings = {} }) => {
     if (!settings.soaaToken) throw new Error("SOAA desconectado");
-    return fetch(`${STUDY_API}/doc-progress?${query}`, { headers: { Authorization: `Bearer ${settings.soaaToken}` } });
+    return requestDesktop(`${STUDY_API}/doc-progress?${query}`, { method: "GET", headers: { Authorization: `Bearer ${settings.soaaToken}` } });
     }).then(async (response) => {
       if (!response.ok) throw new Error(`SOAA HTTP ${response.status}`);
       const bookmark = await response.json();
@@ -936,6 +964,10 @@ browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       await recordCommError("Retomada de documento", `${STUDY_API}/doc-progress`, error);
       sendResponse({ scrollY: 0, scrollPosition: 0 });
     });
+    return true;
+  }
+  if (message?.type === "soaa:study:reconnect") {
+    reconnectDesktop().then(sendResponse);
     return true;
   }
   if (message?.type === "soaa:study:request") {
@@ -979,6 +1011,14 @@ browser.runtime.onInstalled.addListener(async () => {
 });
 
 browser.runtime.onStartup.addListener(initializeSoaaConnection);
+browser.storage.onChanged?.addListener((changes, area) => {
+  if (area !== "local") return;
+  const settings = changes.settings;
+  const token = settings?.newValue?.soaaToken;
+  if ((token && token !== settings.oldValue?.soaaToken) || changes.extensionDemoEnabled?.newValue === false) {
+    return reconnectDesktop();
+  }
+});
 
 menusApi.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId !== "soaa-capture" || !tab || !tab.id) return;

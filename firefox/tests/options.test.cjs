@@ -252,3 +252,11 @@ describe("opções da extensão Firefox", () => {
     assert.match(el("status").textContent, /copie manualmente/);
   });
 });
+
+it("indica a necessidade de atualizar a ponte legada",async()=>{
+  createOptions({messages:{"soaa:oauth-status":{ok:true,status:{connected:false}},"soaa:study:request":{ok:false,status:404}}});
+  await settle();
+  el("soaa-test-connection").click();
+  await settle();
+  assert.match(el("soaa-connection-status").textContent,/Atualize o SOAA Desktop/);
+});

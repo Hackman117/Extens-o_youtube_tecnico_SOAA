@@ -1542,3 +1542,35 @@ it("restaura o SOAA pela aba Estudo e informa quando o YouTube precisa de recarg
   }
   assert.equal(app.tabCalls.filter(call=>call.message.type===key && call.tabId===7).length,4);
 });
+
+it("reconecta pelo diagnóstico e explica quando o pareamento manual é necessário",async()=>{
+  let answer={ok:true};
+  const app=createPopup({api:{...studyApi,"soaa:study:reconnect":()=>answer}});
+  await settle();
+  el("connection-indicator").click();
+  await settle();
+  for(const [reason,text] of [["",/conectado/i],["demo",/demo/i],["unpaired",/manual/i],["invalid",/recusado/i],["offline",/abra o SOAA/i]]){
+    answer=reason?{ok:false,reason}:{ok:true};
+    el("soaa-reconnect").click();
+    await settle();
+    assert.match(el("connection-result").textContent,text);
+    assert.equal(el("soaa-reconnect").disabled,false);
+  }
+  assert.ok(app.runtimeCalls.some(m=>m.type==="soaa:study:reconnect"));
+});
+
+it("diferencia código ausente e SOAA antigo de uma queda de conexão",async()=>{
+  for(const [status,expected] of [[new Error("Conecte a extensão ao SOAA nas opções."),"unpaired"],[{ok:false,status:404},"update"]]){
+    const app=createPopup({api:{...studyApi,status,"soaa:study:reconnect":new Error("worker suspenso")}});
+    await settle();
+    assert.equal(el("connection-indicator").dataset.state,expected);
+    el("connection-indicator").click();
+    el("soaa-reconnect").click();
+    await settle();
+    assert.match(el("connection-result").textContent,/Reabra a extensão/);
+    el("soaa-manual").click();
+    await settle();
+    assert.ok(app.runtimeCalls.some(m => m.type === "soaa:open-page" && m.page === "options.html"));
+    app.window.close();
+  }
+});

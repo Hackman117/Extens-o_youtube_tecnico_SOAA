@@ -38,7 +38,7 @@ function loadBackground({ state: initialState = {}, responses = [], fetchError =
   const tabStatusQueue = Array.isArray(tabStatus) ? [...tabStatus] : null;
   const tabMessages = [];
   let fetchFailure = fetchError;
-  const runtime = { onMessage: eventSlot(), onInstalled: eventSlot(), getURL: (p) => `moz-extension://soaa/${p}` };
+  const runtime = { onMessage: eventSlot(), onInstalled: eventSlot(), onStartup: eventSlot(), getURL: (p) => `moz-extension://soaa/${p}` };
   const alarmEvent = eventSlot();
   const menuClick = eventSlot();
   const commandEvent = eventSlot();

@@ -417,3 +417,14 @@ TrackMyCourse · primeira integração entregue com backup v1, conclusão por pl
 - [x] Mover por arraste e teclado, ocultar, reabrir pelo popup e lembrar a preferência. Ocultar durante a tela cheia do player.
 - [x] Chrome e Edge em perfil temporário com página simulada de aula. Conferidos arraste, ocultação, persistência após recarga, comando de reabertura e tela cheia.
 - [ ] Conferir o atalho no Firefox real e no YouTube com a conta do estudante.
+
+## Retomada da conexão local
+
+- [x] Instalação, atualização, início, novo pareamento, saída do modo demo e alarme periódico reutilizam a conexão autenticada. Consultas simultâneas de reconexão compartilham a mesma tentativa. O diagnóstico inclui reconexão imediata e pareamento manual.
+- [x] Após 403 em GET local de leitura previsto, reenviar uma vez como POST sem corpo com X-SOAA-Read: 1 e a mesma autenticação. Nunca repetir uma escrita por esse caminho. O aplicativo precisa reconhecer o cabeçalho e validar origem, token e rota.
+- [x] Testar recuperação automática após falha em Chrome, Edge e Firefox, com perfil temporário e servidor local de teste. A nota ficou pendente enquanto o servidor estava fora do ar e foi entregue uma vez ao voltar.
+- [ ] Conferir reinício com a versão atualizada do aplicativo e o perfil pareado do estudante.
+
+### Referências de integração
+
+O [Kaspersky Password Manager](https://support.kaspersky.com/help/kpm/win10.2/en-us/86788.htm) foi referência de uso. O [KeePassXC-Browser](https://github.com/keepassxreboot/keepassxc-browser), GPL-3.0, tem [lógica de reconexão](https://github.com/keepassxreboot/keepassxc-browser/blob/develop/keepassxc-browser/background/keepass.js) e [testes](https://github.com/keepassxreboot/keepassxc-browser/actions). A extensão SOAA mantém a ponte local autenticada existente. O [Native Messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging) exigiria instalar e registrar um conector nativo por navegador. Não houve cópia de código ou nova permissão.

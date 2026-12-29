@@ -59,6 +59,7 @@ async function testSoaaConnection() {
       url: "http://127.0.0.1:3333/api/extension/status"
     });
     if (!response?.ok) {
+      if (response?.status === 404) throw new Error("Atualize o SOAA Desktop para concluir o pareamento.");
       const detail = response?.data?.error || response?.error;
       throw new Error(detail || (response?.status === 401
         ? "Código de pareamento recusado. Copie o código atual no SOAA Desktop."

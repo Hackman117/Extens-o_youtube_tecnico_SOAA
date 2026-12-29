@@ -39,6 +39,7 @@ function loadBackground({ state: initialState = {}, responses = [], fetchError =
   const browser = {
     runtime,
     storage: {
+      onChanged: eventSlot(),
       local: {
         async get(keys) {
           if (typeof keys === "string") return { [keys]: state[keys] };
@@ -131,6 +132,41 @@ beforeEach(() => { harness = undefined; });
 afterEach(() => { harness = undefined; });
 
 describe("background Firefox · ponte local-first e fila de retransmissão", () => {
+  it("faz heartbeat autenticado ao instalar ou atualizar a extensão com o navegador aberto", async () => {
+    const runtime = loadBackground({
+      state: { settings: { soaaToken: "pareamento-persistente" } },
+      responses: [{ ok: true, status: 200, data: { ok: true } }]
+    });
+
+    await runtime.browser.runtime.onInstalled.listeners[0]({ reason: "update" });
+
+    assert.equal(runtime.requests.length, 1);
+    assert.equal(runtime.requests[0].url, "http://127.0.0.1:3333/api/extension/status");
+    assert.equal(runtime.requests[0].headers.Authorization, "Bearer pareamento-persistente");
+    assert.ok(runtime.state.soaaCommStatus.lastOkAt > 0);
+    assert.equal(runtime.alarms.filter((alarm) => alarm.name === "soaa-connection-heartbeat").length, 1);
+  });
+
+  it("repete GET de status como POST de leitura autenticado quando o browser omite Origin", async () => {
+    const runtime = loadBackground({
+      state: { settings: { soaaToken: "pareamento-persistente" } },
+      responses: [
+        { ok: false, status: 403, data: { error: "Origem não autorizada" } },
+        { ok: true, status: 200, data: { ok: true } }
+      ]
+    });
+
+    const result = await send(runtime, { type: "soaa:study:request", url: "http://127.0.0.1:3333/api/extension/status" });
+
+    assert.equal(result.ok, true);
+    assert.equal(runtime.requests.length, 2);
+    assert.equal(runtime.requests[0].method, "GET");
+    assert.equal(runtime.requests[1].method, "POST");
+    assert.equal(runtime.requests[1].headers["X-SOAA-Read"], "1");
+    assert.equal(runtime.requests[1].headers.Authorization, "Bearer pareamento-persistente");
+    assert.equal(runtime.requests[1].body, undefined);
+  });
+
   it("recusa destinos fora do localhost e exige token antes de consultar o backend", async () => {
     const runtime = loadBackground();
     if (chromiumBuild) {
@@ -1090,4 +1126,69 @@ it("heartbeat periódico tenta de novo após falha e tolera fila local malformad
   const startupOffline = loadBackground({ state: { settings: { soaaToken: "pareado" } }, fetchError: new Error("SOAA fechado") });
   await assert.doesNotReject(startupOffline.browser.runtime.onStartup.listeners[0]());
   assert.equal(startupOffline.alarms.some((alarm) => alarm.name === "soaa-connection-heartbeat"), true);
+});
+
+it("reconecta após GET 403 com leitura autenticada e retransmite a fila só uma vez", async()=>{
+  const state={settings:{soaaToken:"saved"},studyRetryQueue:[{endpoint:"http://127.0.0.1:3333/api/extension/quick-note",payload:{text:"x"}}]};
+  const r=loadBackground({state,responses:[{ok:false,status:403},{ok:true,status:200,data:{ok:true}},{ok:true,status:200}]});
+  const msg={type:"soaa:study:reconnect"};
+  const [a,b]=await Promise.all([send(r,msg),send(r,msg)]);
+  assert.equal(a.ok,true);
+  assert.equal(b.ok,true);
+  assert.equal(r.requests.length,3);
+  assert.equal(r.requests[1].method,"POST");
+  assert.equal(r.requests[1].headers["X-SOAA-Read"],"1");
+  assert.equal(r.requests[1].headers.Authorization,"Bearer saved");
+  assert.equal(r.state.studyRetryQueue.length,0);
+});
+it("reconecta sem expor token e diferencia modo demo, falta de código, recusa e offline",async()=>{
+  for(const [extra,reason] of [[{extensionDemoEnabled:true},"demo"],[{},"unpaired"]]){
+    const r=loadBackground({state:extra});
+    assert.equal((await send(r,{type:"soaa:study:reconnect"})).reason,reason);
+    assert.equal(r.requests.length,0);
+  }
+  for(const [response,reason] of [[{ok:false,status:401},"invalid"],[new Error("offline"),"offline"],[{ok:false,status:503},"offline"]]){
+    const r=loadBackground({state:{settings:{soaaToken:"private"},studyRetryQueue:[{}]},responses:[response]});
+    const answer=await send(r,{type:"soaa:study:reconnect"});
+    assert.equal(answer.reason,reason);
+    assert.equal(r.state.studyRetryQueue.length,1);
+    assert.doesNotMatch(JSON.stringify(answer),/private/);
+  }
+});
+it("nunca repete uma gravação recusada nem converte uma rota desconhecida em POST", async()=>{
+  for(const [path,method] of [["quick-note","POST"],["anything","GET"]]){
+    const r=loadBackground({state:{settings:{soaaToken:"saved"}},responses:[{ok:false,status:403}]});
+    const reply=await send(r,{type:"soaa:study:request",url:"http://127.0.0.1:3333/api/extension/"+path,options:{method}});
+    assert.equal(reply.status,403);
+    assert.equal(r.requests.length,1);
+  }
+});
+
+it("conecta ao salvar o pareamento e ao sair do demo, sem reagir aos próprios logs",async()=>{
+  const r=loadBackground({state:{settings:{soaaToken:"saved"}}});
+  const changed=r.browser.storage.onChanged.listeners[0];
+  await changed({settings:{newValue:{soaaToken:"saved"}}},"local");
+  await changed({extensionDemoEnabled:{oldValue:true,newValue:false}},"local");
+  await changed({settings:{oldValue:{soaaToken:"saved"},newValue:{soaaToken:"saved"}}},"local");
+  await changed({settings:{oldValue:{soaaToken:"saved"},newValue:{}}},"local");
+  await changed({soaaCommStatus:{newValue:{}}},"local");
+  await changed({settings:{newValue:{soaaToken:"saved"}}},"sync");
+  assert.equal(r.requests.length,2);
+});
+it("não retransmite a fila real durante a demonstração",async()=>{
+  const r=loadBackground({state:{settings:{soaaToken:"saved"},extensionDemoEnabled:true,studyRetryQueue:[{endpoint:"http://127.0.0.1:3333/api/extension/quick-note",payload:{}}]}});
+  await r.alarmEvent.listeners[0]({name:"soaa-study-retry"});
+  assert.equal(r.requests.length,0);
+  assert.equal(r.state.studyRetryQueue.length,1);
+});
+it("explica ponte antiga e preserva a consulta original na nova ponte",async()=>{
+  const state={settings:{soaaToken:"saved"}};
+  const denied={ok:false,status:403,data:{error:"Origem não autorizada"}};
+  const old=loadBackground({state,responses:[denied,{ok:false,status:404}]});
+  assert.equal((await send(old,{type:"soaa:study:reconnect"})).reason,"update");
+  const r=loadBackground({state,responses:[denied,{data:{subjectId:9}}]});
+  const url="http://127.0.0.1:3333/api/extension/association?videoId=abc&playlistId=pl";
+  const result=await send(r,{type:"soaa:study:request",url});
+  assert.equal(r.requests[1].url,url);
+  assert.equal(result.data.subjectId,9);
 });

@@ -12,6 +12,12 @@ Firefox 140+ · Chrome e Edge · Manifest V3 · GPL-3.0-only
 
 </div>
 
+## Conexão automática com o SOAA Desktop
+
+Na primeira conexão de cada perfil, abra o SOAA, copie o código em **Configurações → Extensão** e, no navegador, abra **Opções → Conectar ao SOAA Desktop**. Depois disso a extensão usa o vínculo salvo ao iniciar, atualizar, sair do modo demo e a cada minuto enquanto o navegador estiver ativo. A sincronização volta quando o aplicativo estiver aberto e aceitar o pareamento.
+
+Clique no indicador de conexão para **Reconectar agora** ou abrir o **Pareamento manual**. O modo demo pausa a conexão real. Se aparecer **Atualize o SOAA Desktop**, use uma versão que aceite a consulta autenticada por POST. O SOAA 0.1.1 pode bloquear consultas do navegador que chegam sem Origin. A conexão não depende da conta Google.
+
 ## Dois repositórios, um fluxo de estudo
 
 | Projeto | Responsabilidade |

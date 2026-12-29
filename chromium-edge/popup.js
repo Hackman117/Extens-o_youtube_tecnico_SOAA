@@ -408,6 +408,7 @@ async function setupStudyPanel() {
   try {
     const { studyRetryQueue = [] } = await browser.storage.local.get("studyRetryQueue");
     const health = await soaaFetch("http://127.0.0.1:3333/api/extension/status");
+    if (health.status === 404) throw new Error("ATUALIZAR_SOAA");
     if (health.status === 401) throw new Error("TOKEN_INVÁLIDO");
     if (!health.ok) throw new Error("offline");
     await loadSubjectLinks(metadata, tab);
@@ -442,7 +443,12 @@ async function setupStudyPanel() {
         window.close();
       });
     }
-  } catch (error) { connection.textContent = String(error).includes("TOKEN_INVÁLIDO") ? "Token inválido · reconecte em Opções" : "SOAA offline · os próximos registros ficam na fila local"; }
+  } catch (error) {
+    connection.textContent = String(error).includes("ATUALIZAR_SOAA") ? "Atualize o SOAA Desktop para conectar."
+      : String(error).includes("TOKEN_INVÁLIDO") ? "Token inválido · reconecte em Opções"
+      : connectionFailure(error) === "unpaired" ? "Faça o primeiro pareamento em Opções."
+      : "SOAA offline · os próximos registros ficam na fila local";
+  }
   saveNote.addEventListener("click", async () => {
     const text = note.value.trim();
     if (!text) return;
@@ -476,11 +482,17 @@ let connectionMonitor = null;
 const COMM_LOG_KEY = "soaaCommLog";
 const COMM_STATUS_KEY = "soaaCommStatus";
 
+function connectionFailure(error) {
+  return String(error).includes("Conecte a extensão ao SOAA") ? "unpaired" : "offline";
+}
+
 function setConnectionIndicator(state, pending = 0) {
   const indicator = document.getElementById("connection-indicator");
   if (!indicator) return;
   const labels = {
     checking: "Verificando conexão com SOAA",
+    unpaired: "Pareamento manual necessário",
+    update: "Atualize o SOAA Desktop",
     connected: `SOAA conectado${pending ? ` · ${pending} pendência${pending === 1 ? "" : "s"}` : ""}`,
     offline: `SOAA offline${pending ? ` · ${pending} pendência${pending === 1 ? "" : "s"} na fila` : ""}`,
     invalid: `Token inválido · reconecte em Opções${pending ? ` · ${pending} pendências na fila` : ""}`,
@@ -500,11 +512,12 @@ async function refreshConnectionIndicator() {
     const { studyRetryQueue = [] } = await browser.storage.local.get("studyRetryQueue");
     pending = Array.isArray(studyRetryQueue) ? studyRetryQueue.length : 0;
     const health = await soaaFetch("http://127.0.0.1:3333/api/extension/status");
+    if (health.status === 404) { setConnectionIndicator("update", pending); return; }
     if (health.status === 401) { setConnectionIndicator("invalid", pending); return; }
     if (!health.ok) { setConnectionIndicator("offline", pending); return; }
     setConnectionIndicator("connected", pending);
-  } catch {
-    setConnectionIndicator("offline", pending);
+  } catch (error) {
+    setConnectionIndicator(connectionFailure(error), pending);
   }
 }
 
@@ -594,12 +607,39 @@ async function clearConnectionDiagnostics() {
   }
 }
 
+async function reconnectFromPopup() {
+  const button = document.getElementById("soaa-reconnect");
+  const output = document.getElementById("connection-result");
+  button.disabled = true;
+  output.textContent = "Conectando ao SOAA…";
+  try {
+    const result = await browser.runtime.sendMessage({type: "soaa:study:reconnect"});
+    const reasons = {
+      unpaired: "Use Pareamento manual para conectar este navegador pela primeira vez.",
+      update: "Atualize o SOAA Desktop para usar a conexão automática neste navegador.",
+      invalid: "Código recusado. Use Pareamento manual para atualizar o vínculo.",
+      demo: "Modo demo ativo. Desative a demonstração para reconectar.",
+      offline: "Abra o SOAA Desktop. A extensão tentará novamente em até um minuto."
+    };
+    output.textContent = result.ok ? "SOAA conectado." : reasons[result.reason];
+    const {studyRetryQueue = []} = await browser.storage.local.get("studyRetryQueue");
+    setConnectionIndicator(result.ok ? "connected" : result.reason, studyRetryQueue.length);
+    await refreshConnectionDiagnostics();
+  } catch {
+    output.textContent = "Reabra a extensão para tentar novamente.";
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function setupConnectionDiagnostics() {
   const indicator = document.getElementById("connection-indicator");
   const panel = document.getElementById("connection-diagnostics");
   if (!indicator || !panel) return;
   indicator.setAttribute("aria-expanded", "false");
   indicator.addEventListener("click", toggleConnectionDiagnostics);
+  document.getElementById("soaa-reconnect").addEventListener("click", reconnectFromPopup);
+  document.getElementById("soaa-manual").addEventListener("click", () => void openPage("options.html"));
   document.getElementById("connection-log-refresh").addEventListener("click", () => void testConnectionDiagnostics());
   document.getElementById("connection-log-clear").addEventListener("click", () => void clearConnectionDiagnostics());
 }
