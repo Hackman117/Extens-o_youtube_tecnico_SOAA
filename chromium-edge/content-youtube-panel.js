@@ -172,6 +172,9 @@
       <div class="commitment" data-soaa-commitment hidden></div><small class="foot">O SOAA acompanha o vídeo visível. Reprodução e interações do YouTube continuam sob seu controle.</small>`;
     installDock(button, panel, style);
     document.body.appendChild(host);
+    window.addEventListener("resize", placeDock);
+    document.addEventListener("fullscreenchange", placeDock);
+    browser.runtime.onMessage?.addListener(showDock);
     placeDock();
     button.addEventListener("click", togglePanel);
     panel.querySelector(".close").addEventListener("click", closePanel);
@@ -482,32 +485,28 @@
 
   function syncRoute() {
     if (!isWatchPage()) {
-      closePanel();
-      host?.remove();
-      host = null;
-      shadow = null;
-      context = null;
+      releaseHost();
       return;
     }
     addHost();
     if (opened) void refresh();
   }
 
-  window.addEventListener("resize", placeDock);
-  document.addEventListener("fullscreenchange", placeDock);
-  browser.runtime.onMessage?.addListener(showDock);
   void restoreDock();
   document.addEventListener("yt-navigate-finish", syncRoute);
-  window.addEventListener("pagehide", event => {
-    if (event.persisted) return;
+  function releaseHost() {
+    if (!host) return;
     window.removeEventListener("resize", placeDock);
     document.removeEventListener("fullscreenchange", placeDock);
-    document.removeEventListener("yt-navigate-finish", syncRoute);
     try { browser.runtime.onMessage?.removeListener(showDock); } catch { /* extensão recarregada */ }
     closePanel();
     host?.remove();
     host = null;
     shadow = null;
-  }, { once: true });
+    context = null;
+  }
+  window.addEventListener("pagehide", event => {
+    if (!event.persisted) releaseHost();
+  });
   syncRoute();
 })();

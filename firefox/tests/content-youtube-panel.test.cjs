@@ -38,7 +38,7 @@ function loadPanel({ prefs = {}, href = "https://www.youtube.com/watch?v=calculo
   let receive;
   browser.storage = { local: { get: async () => ({...prefs}), set: async data => Object.assign(prefs,data) } };
   browser.runtime.onMessage = { addListener(fn) { receive = fn; }, removeListener() { receive = null; } };
-  browser.receive = (...args) => receive(...args);
+  browser.receive = (...args) => receive?.(...args);
   const sandbox = {
     browser, document: window.document, window, location: window.location, URL, Number, Math, Date, String,
     setInterval(callback, delay) { const id = nextInterval++; intervals.set(id, { callback, delay }); return id; },
