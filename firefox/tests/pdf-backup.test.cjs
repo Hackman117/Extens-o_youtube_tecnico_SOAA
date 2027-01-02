@@ -41,10 +41,10 @@ function makeBackup(overrides={}){
     shelf:{
       ["media:pdf-page:"+hash+":1"]:{
         paper:"grid",
-        items:[{x:0.1,y:0.2,w:0.3,h:0.4,image:"data:image/png;base64,iVBORw0KGgo="}]
+        items:[{x:0.1,y:0.2,w:0.3,h:0.4,locked:true,rotation:270,image:"data:image/png;base64,iVBORw0KGgo="}]
       },
       ["text:pdf-page:"+hash+":1"]:{
-        items:[{id:"t1",text:"Olá",x:0.1,y:0.2,w:0.4,size:0.03,color:"#302742"}]
+        items:[{id:"t1",text:"Olá",x:0.1,y:0.2,w:0.4,size:0.03,color:"#302742",font:"mono",align:"center",locked:true}]
       }
     },
     ...overrides
@@ -144,7 +144,7 @@ test("exporta backup com folhas, imagens, notas, tinta e texto sem ler nem inclu
       ["pdf-tool-preferences:"+HASH]:{mode:"highlighter",color:"#00aaee"},
       ["pdf-ink:"+HASH+":1"]:[{mode:"pen",color:"#d23b52",width:0.006,points:[[10,20]]}],
       ["pdf-answer-ink:pdf-page:"+HASH+":resumo"]:[{mode:"pen",color:"#d23b52",width:0.006,points:[[30,40]]}],
-      ["pdf-excerpts:"+HASH]:{1:[{id:"e1",text:"Ação boa",rects:[{x:0.1,y:0.2,w:0.3,h:0.1}]}]},
+      ["pdf-excerpts:"+HASH]:{1:[{id:"e1",text:"Ação boa",style:"underline",color:"green",rects:[{x:0.1,y:0.2,w:0.3,h:0.1}]}]},
       ["pdf-excerpts:"+OTHER_HASH]:{1:[{id:"outro",text:"Outro PDF",rects:[]}]},
       settings:{soaaToken:"segredo"},
       ["pdf-page:"+OTHER_HASH]:1,
@@ -152,13 +152,13 @@ test("exporta backup com folhas, imagens, notas, tinta e texto sem ler nem inclu
     },
     shelf:{
       ["media:pdf-page:"+HASH+":1"]:{paper:"lines",items:[{x:0.1,y:0.2,w:0.3,h:0.4}]},
-      ["text:pdf-page:"+HASH+":1"]:{items:[{id:"t1",text:"Olá",x:0.1,y:0.2,w:0.4,size:0.03,color:"#302742"}]},
+      ["text:pdf-page:"+HASH+":1"]:{items:[{id:"t1",text:"Olá",x:0.1,y:0.2,w:0.4,size:0.03,color:"#302742",font:"serif",align:"right"}]},
       ["book:"+HASH]:{kind:"pdf-copy"},
       ["media:pdf-page:"+OTHER_HASH+":1"]:{paper:"plain",items:[]},
       "export-folder":{kind:"directory"}
     }
   });
-  ctx.store.set("media:pdf-page:"+HASH+":1",{paper:"lines",items:[{x:0.1,y:0.2,w:0.3,h:0.4,blob:new ctx.w.Blob([png],{type:"image/png"})}]});
+  ctx.store.set("media:pdf-page:"+HASH+":1",{paper:"lines",items:[{x:0.1,y:0.2,w:0.3,h:0.4,locked:true,rotation:270,blob:new ctx.w.Blob([png],{type:"image/png"})}]});
   const book=makeBook();
   ctx.setBook(book);
   assert.equal(ctx.el("export-backup").disabled,false);
@@ -187,12 +187,18 @@ test("exporta backup com folhas, imagens, notas, tinta e texto sem ler nem inclu
   ].sort());
   assert.equal(exported.local["pdf-notebook:"+HASH].resumo.note,"Na folha");
   assert.equal(exported.local["pdf-excerpts:"+HASH][1][0].text,"Ação boa");
+  assert.equal(exported.local["pdf-excerpts:"+HASH][1][0].style,"underline");
+  assert.equal(exported.local["pdf-excerpts:"+HASH][1][0].color,"green");
   assert.deepEqual(Object.keys(exported.shelf).sort(),[
     "media:pdf-page:"+HASH+":1",
     "text:pdf-page:"+HASH+":1"
   ].sort());
   assert.equal(exported.shelf["media:pdf-page:"+HASH+":1"].paper,"lines");
   assert.equal(exported.shelf["media:pdf-page:"+HASH+":1"].items[0].image,"data:image/png;base64,iVBORw0KGgo=");
+  assert.equal(exported.shelf["media:pdf-page:"+HASH+":1"].items[0].locked,true);
+  assert.equal(exported.shelf["media:pdf-page:"+HASH+":1"].items[0].rotation,270);
+  assert.equal(exported.shelf["text:pdf-page:"+HASH+":1"].items[0].font,"serif");
+  assert.equal(exported.shelf["text:pdf-page:"+HASH+":1"].items[0].align,"right");
   assert.match(ctx.el("backup-state").textContent,/^Backup pronto: /);
   assert.ok(ctx.el("backup-state").textContent.includes(ctx.w.pdfBackup.formatBytes(Buffer.byteLength(JSON.stringify(exported)))));
   assert.match(ctx.el("backup-space").textContent,/Espaço disponível: 9,0 MB/);
@@ -234,9 +240,16 @@ test("restaura backup em outro perfil, substitui anotações, recarrega e trata 
   assert.equal(ctx.local.get("pdf-notebook:"+HASH)[1].note,"Olá");
   assert.deepEqual(plain(ctx.local.get("pdf-excerpts:"+HASH)),backup.local["pdf-excerpts:"+HASH]);
   assert.ok(ctx.local.has("pdf-excerpts:"+OTHER_HASH));
+  const restoredText=ctx.store.get("text:pdf-page:"+HASH+":1");
+  assert.equal(restoredText.items[0].font,"mono");
+  assert.equal(restoredText.items[0].align,"center");
+  assert.equal(restoredText.items[0].text,"Olá");
+  assert.equal(restoredText.items[0].locked,true);
   const restoredMedia=ctx.store.get("media:pdf-page:"+HASH+":1");
   assert.equal(restoredMedia.paper,"grid");
   assert.equal(restoredMedia.items[0].blob.type,"image/png");
+  assert.equal(restoredMedia.items[0].locked,true);
+  assert.equal(restoredMedia.items[0].rotation,270);
   const restoredBytes=new Uint8Array(await restoredMedia.items[0].blob.arrayBuffer());
   assert.deepEqual([...restoredBytes], [137,80,78,71,13,10,26,10]);
   assert.equal(ctx.reloadCalls,1);
@@ -318,6 +331,9 @@ test("rejeita backups inválidos, arquivos grandes, modo demo e espaço insufici
     [{...makeBackup(),local:{["pdf-excerpts:"+HASH]:{1:[{id:"e",text:"x",rects:["x"]}]}}},"Trechos destacados inválidos no backup."],
     [{...makeBackup(),local:{["pdf-excerpts:"+HASH]:{1:[{id:"e",text:"x",rects:[[]]}]}}},"Trechos destacados inválidos no backup."],
     [{...makeBackup(),local:{["pdf-excerpts:"+HASH]:{1:[{id:"e",text:"x",rects:[{x:"x",y:0,w:1,h:1}]}]}}},"Trechos destacados inválidos no backup."],
+    [{...makeBackup(),local:{["pdf-excerpts:"+HASH]:{1:[{id:"e",text:"x",style:"marker",rects:[]}]}}},"Trechos destacados inválidos no backup."],
+    [{...makeBackup(),local:{["pdf-excerpts:"+HASH]:{1:[{id:"e",text:"x",color:"purple",rects:[]}]}}},"Trechos destacados inválidos no backup."],
+    [{...makeBackup(),local:{["pdf-excerpts:"+HASH]:{1:[{id:"e",text:"x",style:null,color:null,rects:[]}]}}},"Trechos destacados inválidos no backup."],
     [{...makeBackup(),shelf:{["text:pdf-page:"+HASH+":1"]:null}},"Caixa de texto inválida no backup."],
     [{...makeBackup(),shelf:{["text:pdf-page:"+HASH+":1"]:"x"}},"Caixa de texto inválida no backup."],
     [{...makeBackup(),shelf:{["text:pdf-page:"+HASH+":1"]:{}}},"Caixa de texto inválida no backup."],
@@ -328,6 +344,9 @@ test("rejeita backups inválidos, arquivos grandes, modo demo e espaço insufici
     [{...makeBackup(),shelf:{["media:pdf-page:"+HASH+":1"]:{items:[[]]}}},"Imagem inválida no backup."],
     [{...makeBackup(),shelf:{["media:pdf-page:"+HASH+":1"]:{items:[{x:0,y:0,w:1,h:1}]}}},"Imagem inválida no backup."],
     [{...makeBackup(),shelf:{["media:pdf-page:"+HASH+":1"]:{items:[{x:"x",y:0,w:1,h:1,image:"data:image/png;base64,AAAA"}]}}},"Imagem inválida no backup."],
+    [{...makeBackup(),shelf:{["media:pdf-page:"+HASH+":1"]:{items:[{x:0,y:0,w:1,h:1,locked:"yes",image:"data:image/png;base64,AAAA"}]}}},"Imagem inválida no backup."],
+    [{...makeBackup(),shelf:{["media:pdf-page:"+HASH+":1"]:{items:[{x:0,y:0,w:1,h:1,rotation:45,image:"data:image/png;base64,AAAA"}]}}},"Imagem inválida no backup."],
+    [{...makeBackup(),shelf:{["media:pdf-page:"+HASH+":1"]:{items:[{x:0,y:0,w:1,h:1,rotation:"90",image:"data:image/png;base64,AAAA"}]}}},"Imagem inválida no backup."],
     [{...makeBackup(),shelf:{["media:pdf-page:"+HASH+":1"]:{items:[{x:0,y:0,w:1,h:1,image:"data:text/html;base64,AAAA"}]}}},"Imagem corrompida no backup."],
     [{...makeBackup(),shelf:{["media:pdf-page:"+HASH+":1"]:{items:[{x:0,y:0,w:1,h:1,image:"data:image/png;base64,@@@"}]}}},"Imagem corrompida no backup."],
     [makeBackup({hash:OTHER_HASH}),"Este backup pertence a outro PDF. Abra o mesmo arquivo antes de restaurar."]
@@ -401,6 +420,7 @@ test("trata falhas de exportação, mídia inválida, leitura de imagem e chamad
   ctx.w.FileReader=OriginalReader;
   const plainExport=await ctx.exportCurrent();
   assert.equal(plainExport.shelf["media:pdf-page:"+HASH+":1"].paper,"plain");
+  assert.equal(plainExport.shelf["media:pdf-page:"+HASH+":1"].items[0].rotation,0);
   assert.equal(plainExport.shelf["media:pdf-page:"+HASH+":1"].items[0].image,"data:image/png;base64,eA==");
 
   let fileClicks=0;
@@ -475,6 +495,23 @@ test("recupera dados anteriores quando a restauração falha e trata falha da re
   const checked=validation(valid);
   assert.equal(checked.ok,true);
   assert.equal(checked.shelf["media:pdf-page:"+HASH+":1"].paper,"plain");
+  assert.equal(checked.shelf["media:pdf-page:"+HASH+":1"].items[0].locked,true);
+  assert.equal(checked.shelf["media:pdf-page:"+HASH+":1"].items[0].rotation,270);
+  const legacyMedia=makeBackup();
+  delete legacyMedia.shelf["media:pdf-page:"+HASH+":1"].items[0].locked;
+  delete legacyMedia.shelf["media:pdf-page:"+HASH+":1"].items[0].rotation;
+  const legacyChecked=validation(legacyMedia);
+  assert.equal(legacyChecked.ok,true);
+  assert.equal(legacyChecked.shelf["media:pdf-page:"+HASH+":1"].items[0].locked,false);
+  assert.equal(legacyChecked.shelf["media:pdf-page:"+HASH+":1"].items[0].rotation,0);
+  const marked=makeBackup();
+  marked.local["pdf-excerpts:"+HASH][1][0].style="strike";
+  marked.local["pdf-excerpts:"+HASH][1][0].color="blue";
+  const markedChecked=validation(marked);
+  assert.equal(markedChecked.ok,true);
+  assert.equal(markedChecked.backup.local["pdf-excerpts:"+HASH][1][0].style,"strike");
+  assert.equal(markedChecked.backup.local["pdf-excerpts:"+HASH][1][0].color,"blue");
+  assert.equal(legacyChecked.ok,true);
   const noNotebook=makeBackup();
   delete noNotebook.local["pdf-notebook:"+HASH];
   assert.equal(validation(noNotebook).ok,true);
@@ -600,6 +637,53 @@ test("leitor com PDF aberto recarrega folhas, página, nota e tinta restauradas 
   assert.equal(el("total").textContent,"2");
   assert.equal(el("page").value,"2");
   assert.equal(shelf.has("text:pdf-page:"+hash+":2"),false);
+});
+
+test("exporta, restaura e valida o recorte de imagens no backup",async t=>{
+  const ctx=await openBackup(t,{book:makeBook()});
+  const png=new Uint8Array([137,80,78,71,13,10,26,10]);
+  ctx.store.set("media:pdf-page:"+HASH+":1",{paper:"plain",items:[
+    {x:0.1,y:0.1,w:0.4,h:0.3,locked:false,rotation:90,crop:{x:0.25,y:0.1,w:0.5,h:0.6},blob:new ctx.w.Blob([png],{type:"image/png"})},
+    {x:0.2,y:0.2,w:0.2,h:0.2,blob:new ctx.w.Blob([png],{type:"image/png"})}
+  ]});
+  const exported=await ctx.exportCurrent();
+  const exportedItems=exported.shelf["media:pdf-page:"+HASH+":1"].items;
+  assert.deepEqual(plain(exportedItems[0].crop),{x:0.25,y:0.1,w:0.5,h:0.6});
+  assert.equal(exportedItems[0].rotation,90);
+  assert.equal(exportedItems[0].locked,false);
+  assert.deepEqual(plain(exportedItems[1].crop),{x:0,y:0,w:1,h:1});
+
+  const valid=makeBackup();
+  valid.shelf["media:pdf-page:"+HASH+":1"].items[0].crop={x:0.1,y:0.2,w:0.5,h:0.6};
+  const checked=ctx.w.pdfBackup.validateBackup(valid);
+  assert.equal(checked.ok,true);
+  assert.deepEqual(plain(checked.shelf["media:pdf-page:"+HASH+":1"].items[0].crop),{x:0.1,y:0.2,w:0.5,h:0.6});
+  const legacy=makeBackup();
+  delete legacy.shelf["media:pdf-page:"+HASH+":1"].items[0].crop;
+  const legacyChecked=ctx.w.pdfBackup.validateBackup(legacy);
+  assert.equal(legacyChecked.ok,true);
+  assert.deepEqual(plain(legacyChecked.shelf["media:pdf-page:"+HASH+":1"].items[0].crop),{x:0,y:0,w:1,h:1});
+
+  const invalidCrops=[
+    null,"texto",{x:0,y:0,w:1},{x:-0.1,y:0,w:0.5,h:0.5},
+    {x:0,y:0,w:0,h:0.5},{x:0,y:0,w:0.5,h:0},
+    {x:0.6,y:0,w:0.5,h:0.5},{x:0,y:0.6,w:0.5,h:0.5},
+    {x:"0",y:0,w:0.5,h:0.5}
+  ];
+  for(const crop of invalidCrops){
+    const raw=makeBackup();
+    raw.shelf["media:pdf-page:"+HASH+":1"].items[0].crop=crop;
+    const result=ctx.w.pdfBackup.validateBackup(raw);
+    assert.equal(result.ok,false,JSON.stringify(crop));
+    assert.equal(result.error,"Imagem inválida no backup.");
+  }
+
+  ctx.setBook(makeBook());
+  await ctx.restore(JSON.stringify(valid));
+  const restored=ctx.store.get("media:pdf-page:"+HASH+":1");
+  assert.deepEqual(plain(restored.items[0].crop),{x:0.1,y:0.2,w:0.5,h:0.6});
+  assert.equal(restored.items[0].rotation,270);
+  assert.equal(restored.items[0].locked,true);
 });
 
 test("tolera armazenamento vazio, metadados incompletos e ausência de callbacks",async t=>{

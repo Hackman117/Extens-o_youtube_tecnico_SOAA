@@ -37,7 +37,7 @@ async function openExcerpt(t,{demo=false,preload={},readError=false,writeError=f
       const canvas=this;
       this.__ctx={fillStyle:"",
         clearRect(...args){clears.push({canvas,args});},
-        fillRect(...args){fills.push({canvas,args});}};
+        fillRect(...args){fills.push({canvas,args,style:this.fillStyle});}};
     }
     return this.__ctx;
   };
@@ -91,18 +91,22 @@ test("normaliza destaques e dados por página ignorando entradas inválidas",asy
     {id:"vazio",text:"   "},
     {id:"a",text:"  Olá  "},
     {id:"a",text:"duplicado"},
-    {id:"b",text:"x".repeat(2001),rects:[
+    {id:"b",text:"x".repeat(2001),style:"strike",color:"blue",rects:[
       {x:-1,y:0.5,w:2,h:0.5},
       {x:"x",y:0,w:1,h:1},
       {x:0,y:0,w:0,h:1},
       null
     ]},
-    {id:"c",text:"muitos retângulos",rects}
+    {id:"c",text:"muitos retângulos",rects},
+    {id:"d",text:"estilo inválido",style:"marker",color:"purple"},
+    {id:"e",text:"cor herdada",style:"underline",color:"toString"}
   ]);
   assert.deepEqual(JSON.parse(JSON.stringify(many)),[
-    {id:"a",text:"Olá",rects:[]},
-    {id:"b",text:"x".repeat(2000),rects:[{x:0,y:0.5,w:1,h:0.5}]},
-    {id:"c",text:"muitos retângulos",rects:rects.slice(0,100)}
+    {id:"a",text:"Olá",rects:[],style:"highlight",color:"yellow"},
+    {id:"b",text:"x".repeat(2000),rects:[{x:0,y:0.5,w:1,h:0.5}],style:"strike",color:"blue"},
+    {id:"c",text:"muitos retângulos",rects:rects.slice(0,100),style:"highlight",color:"yellow"},
+    {id:"d",text:"estilo inválido",rects:[],style:"highlight",color:"yellow"},
+    {id:"e",text:"cor herdada",rects:[],style:"underline",color:"yellow"}
   ]);
   const capped=api.normalizeExcerpts(Array.from({length:55},(_,i)=>({id:"e"+i,text:"t"+i})));
   assert.equal(capped.length,50);
@@ -118,7 +122,42 @@ test("normaliza destaques e dados por página ignorando entradas inválidas",asy
     2:"inválido",
     3:[{id:"",text:""}]
   });
-  assert.deepEqual(JSON.parse(JSON.stringify(data)),{1:[{id:"ok",text:"Ação",rects:[]}]});
+  assert.deepEqual(JSON.parse(JSON.stringify(data)),{
+    1:[{id:"ok",text:"Ação",rects:[],style:"highlight",color:"yellow"}]
+  });
+});
+
+test("pinta destaque, sublinhado e riscado nas cores permitidas",async t=>{
+  const {w}=await openExcerpt(t);
+  const api=w.SoaaPdfExcerpts;
+  const ops=[];
+  const ctx={fillStyle:"",fillRect(...args){ops.push([this.fillStyle,...args]);}};
+  api.paintExcerpts(ctx,1000,700,null);
+  api.paintExcerpts(ctx,1000,700,[
+    {style:"highlight",color:"yellow",rects:[{x:0,y:0,w:0.1,h:0.1}]},
+    {style:"highlight",color:"green",rects:[{x:0.1,y:0,w:0.1,h:0.1}]},
+    {style:"highlight",color:"pink",rects:[{x:0.2,y:0,w:0.1,h:0.1}]},
+    {style:"underline",color:"green",rects:[{x:0.1,y:0.2,w:0.1,h:0.1}]},
+    {style:"strike",color:"blue",rects:[{x:0.2,y:0.2,w:0.1,h:0.1}]},
+    {style:"invalido",color:"toString",rects:[{x:0.3,y:0.2,w:0.1,h:0.1}]},
+    {style:"strike",color:"blue",rects:[]},
+    null,
+    "x",
+    {style:"highlight",color:"yellow"},
+    {style:"strike",color:"blue",rects:[null,"x"]}
+  ]);
+  assert.equal(ops.length,6);
+  assert.deepEqual(JSON.parse(JSON.stringify(ops[0])),["rgba(255, 208, 64, 0.42)",0,0,100,70]);
+  assert.deepEqual(JSON.parse(JSON.stringify(ops[1])),["rgba(92, 200, 120, 0.42)",100,0,100,70]);
+  assert.deepEqual(JSON.parse(JSON.stringify(ops[2])),["rgba(255, 120, 170, 0.42)",200,0,100,70]);
+  const underline=ops[3], strike=ops[4], fallback=ops[5];
+  assert.equal(underline[0],"rgba(46, 155, 78, 0.9)");
+  assert.ok(Math.abs(underline[1]-100)<1e-9 && Math.abs(underline[2]-201.6)<1e-9);
+  assert.ok(Math.abs(underline[3]-100)<1e-9 && Math.abs(underline[4]-8.4)<1e-9);
+  assert.equal(strike[0],"rgba(39, 116, 224, 0.9)");
+  assert.ok(Math.abs(strike[1]-200)<1e-9 && Math.abs(strike[2]-170.8)<1e-9);
+  assert.ok(Math.abs(strike[3]-100)<1e-9 && Math.abs(strike[4]-8.4)<1e-9);
+  assert.deepEqual(JSON.parse(JSON.stringify(fallback)),["rgba(255, 208, 64, 0.42)",300,140,100,70]);
 });
 
 test("camada de texto selecionável salva, restaura e remove trecho destacado",async t=>{
@@ -127,6 +166,10 @@ test("camada de texto selecionável salva, restaura e remove trecho destacado",a
   const save=el("save-excerpt");
   assert.ok(el("excerpt-panel"),"o painel de destaques deve existir");
   assert.equal(save.disabled,true);
+  assert.equal(el("copy-excerpt").disabled,true);
+  assert.equal(el("search-excerpt").disabled,true);
+  assert.equal(el("excerpt-style").disabled,true);
+  assert.equal(el("excerpt-color").disabled,true);
   assert.equal(el("excerpt-state").textContent,"Selecione um texto no PDF para destacar.");
 
   save.onclick();
@@ -136,6 +179,12 @@ test("camada de texto selecionável salva, restaura e remove trecho destacado",a
   const book=makeBook();
   await w.pdfExcerpt.open(book,1,page(),viewport);
   assert.equal(save.disabled,false);
+  assert.equal(el("copy-excerpt").disabled,false);
+  assert.equal(el("search-excerpt").disabled,false);
+  assert.equal(el("excerpt-style").disabled,false);
+  assert.equal(el("excerpt-color").disabled,false);
+  assert.equal(el("excerpt-style").value,"highlight");
+  assert.equal(el("excerpt-color").value,"yellow");
   assert.match(el("excerpt-state").textContent,/Selecione um texto/);
   const spans=layer.querySelectorAll("span");
   assert.equal(spans.length,1);
@@ -156,14 +205,20 @@ test("camada de texto selecionável salva, restaura e remove trecho destacado",a
   const saved=storage[STORAGE_KEY][1];
   assert.equal(saved.length,1);
   assert.equal(saved[0].text,"Ação boa");
+  assert.equal(saved[0].style,"highlight");
+  assert.equal(saved[0].color,"yellow");
   assert.deepEqual(JSON.parse(JSON.stringify(saved[0].rects)),[
     {x:0.1,y:0.1,w:0.2,h:0.02},
     {x:0.32,y:0.1,w:0.08,h:0.02}
   ]);
   assert.equal(el("excerpt-list").querySelectorAll("button[data-excerpt-id]").length,1);
+  const firstRow=el("excerpt-list").querySelector(".excerpt-item");
+  assert.equal(firstRow.dataset.style,"highlight");
+  assert.equal(firstRow.dataset.color,"yellow");
   assert.match(el("excerpt-list").textContent,/Ação boa/);
   assert.match(el("excerpt-state").textContent,/salvo neste navegador/);
   assert.ok(ctx.fills.some(call=>call.canvas===ctx.highlights &&
+    call.style==="rgba(255, 208, 64, 0.42)" &&
     Math.abs(call.args[0]-50)<0.01 && Math.abs(call.args[1]-70)<0.01 &&
     Math.abs(call.args[2]-100)<0.01 && Math.abs(call.args[3]-14)<0.01),
     "o trecho deve ser pintado sobre a página");
@@ -181,6 +236,182 @@ test("camada de texto selecionável salva, restaura e remove trecho destacado",a
   assert.deepEqual(JSON.parse(JSON.stringify(storage[STORAGE_KEY][1])),[]);
   assert.equal(el("excerpt-list").querySelectorAll("button[data-excerpt-id]").length,0);
   assert.match(el("excerpt-state").textContent,/removido/i);
+});
+
+test("copia, busca e marca a seleção com estilo e cor",async t=>{
+  const ctx=await openExcerpt(t);
+  const {w,el,storage,settle,layer,makeBook,page,viewport,select,selection}=ctx;
+  const copyButton=el("copy-excerpt");
+  const searchButton=el("search-excerpt");
+  const style=el("excerpt-style");
+  const color=el("excerpt-color");
+  assert.ok(copyButton && searchButton && style && color,
+    "os controles de seleção avançada devem existir");
+  copyButton.onclick();
+  searchButton.onclick();
+  await settle();
+  assert.equal(el("excerpt-state").textContent,"Selecione um texto no PDF para destacar.");
+
+  const book=makeBook();
+  await w.pdfExcerpt.open(book,1,page([]),viewport);
+  assert.equal(copyButton.disabled,true);
+  assert.equal(searchButton.disabled,true);
+  assert.equal(style.disabled,true);
+  assert.equal(color.disabled,true);
+  copyButton.disabled=false;
+  searchButton.disabled=false;
+  copyButton.click();
+  await settle();
+  assert.match(el("excerpt-state").textContent,/não tem texto selecionável.*OCR/i);
+  searchButton.click();
+  await settle();
+  assert.match(el("excerpt-state").textContent,/não tem texto selecionável.*OCR/i);
+
+  await w.pdfExcerpt.open(book,1,page(),viewport);
+  assert.equal(copyButton.disabled,false);
+  assert.equal(searchButton.disabled,false);
+  assert.equal(style.disabled,false);
+  assert.equal(color.disabled,false);
+  select(null);
+  copyButton.click();
+  await settle();
+  assert.equal(el("excerpt-state").textContent,"Selecione um texto no PDF para copiar.");
+  searchButton.click();
+  await settle();
+  assert.equal(el("excerpt-state").textContent,"Selecione um texto no PDF para buscar.");
+
+  const copied=[];
+  Object.defineProperty(w.navigator,"clipboard",{configurable:true,value:{
+    writeText:async text=>{copied.push(text);}
+  }});
+  select(selection("  Ação   boa "));
+  copyButton.click();
+  await settle();
+  assert.deepEqual(copied,["Ação boa"]);
+  assert.equal(el("excerpt-state").textContent,"Texto selecionado copiado.");
+
+  Object.defineProperty(w.navigator,"clipboard",{configurable:true,value:undefined});
+  copyButton.click();
+  await settle();
+  assert.equal(el("excerpt-state").textContent,"Não foi possível copiar o texto selecionado.");
+  Object.defineProperty(w.navigator,"clipboard",{configurable:true,value:{}});
+  copyButton.click();
+  await settle();
+  assert.equal(el("excerpt-state").textContent,"Não foi possível copiar o texto selecionado.");
+  Object.defineProperty(w.navigator,"clipboard",{configurable:true,value:{
+    writeText:async()=>{throw Error("negado");}
+  }});
+  copyButton.click();
+  await settle();
+  assert.equal(el("excerpt-state").textContent,"Não foi possível copiar o texto selecionado.");
+
+  let releaseCopy;
+  const copyGate=new Promise(resolve=>{releaseCopy=resolve;});
+  Object.defineProperty(w.navigator,"clipboard",{configurable:true,value:{
+    writeText:async()=>{await copyGate;}
+  }});
+  copyButton.click();
+  await settle(2);
+  const navCopy=w.pdfExcerpt.open(book,2,page(),viewport);
+  releaseCopy();
+  await Promise.all([navCopy,settle()]);
+  assert.match(el("excerpt-state").textContent,/Selecione um texto/);
+  await w.pdfExcerpt.open(book,1,page(),viewport);
+
+  const searched=[];
+  w.pdfSearch.searchText=async text=>{searched.push(text);return true;};
+  select(selection("Ação boa"));
+  searchButton.click();
+  await settle();
+  assert.deepEqual(searched,["Ação boa"]);
+  assert.equal(el("excerpt-state").textContent,"Busca iniciada com o texto selecionado.");
+
+  w.pdfSearch.searchText=async()=>false;
+  searchButton.click();
+  await settle();
+  assert.equal(el("excerpt-state").textContent,"Não foi possível buscar o texto selecionado.");
+  w.pdfSearch.searchText=async()=>{throw Error("busca");};
+  searchButton.click();
+  await settle();
+  assert.equal(el("excerpt-state").textContent,"Não foi possível buscar o texto selecionado.");
+  delete w.pdfSearch.searchText;
+  searchButton.click();
+  await settle();
+  assert.equal(el("excerpt-state").textContent,"Não foi possível buscar o texto selecionado.");
+
+  let releaseSearch;
+  w.pdfSearch.searchText=async()=>{
+    await new Promise(resolve=>{releaseSearch=resolve;});
+    return true;
+  };
+  select(selection("Antes de navegar"));
+  searchButton.click();
+  await settle(2);
+  const navSearch=w.pdfExcerpt.open(book,2,page(),viewport);
+  releaseSearch();
+  await Promise.all([navSearch,settle()]);
+  assert.match(el("excerpt-state").textContent,/Selecione um texto/);
+  await w.pdfExcerpt.open(book,1,page(),viewport);
+
+  const deferred={};
+  ctx.holdNext(new Promise(resolve=>{deferred.resolve=resolve;}));
+  select(selection("Salvar"));
+  el("save-excerpt").click();
+  await settle(2);
+  assert.equal(copyButton.disabled,true);
+  assert.equal(searchButton.disabled,true);
+  assert.equal(style.disabled,true);
+  assert.equal(color.disabled,true);
+  copyButton.onclick();
+  searchButton.onclick();
+  await settle();
+  assert.equal(el("excerpt-state").textContent,"Salvando destaque…");
+  deferred.resolve();
+  await settle();
+  ctx.holdNext(null);
+  assert.equal(storage[STORAGE_KEY][1].length,1);
+  assert.equal(storage[STORAGE_KEY][1][0].style,"highlight");
+  assert.equal(storage[STORAGE_KEY][1][0].color,"yellow");
+
+  style.value="underline";
+  color.value="green";
+  select(selection("Sublinhado",[{left:50,top:70,width:100,height:14}]));
+  el("save-excerpt").click();
+  await settle();
+  const saved=storage[STORAGE_KEY][1];
+  assert.equal(saved[1].style,"underline");
+  assert.equal(saved[1].color,"green");
+  const rows=el("excerpt-list").querySelectorAll(".excerpt-item");
+  assert.equal(rows[1].dataset.style,"underline");
+  assert.equal(rows[1].dataset.color,"green");
+  const underlineFill=ctx.fills.at(-1);
+  assert.equal(underlineFill.style,"rgba(46, 155, 78, 0.9)");
+  assert.ok(Math.abs(underlineFill.args[0]-50)<0.01);
+  assert.ok(Math.abs(underlineFill.args[1]-(70+14-14*0.12))<0.01);
+  assert.ok(Math.abs(underlineFill.args[2]-100)<0.01);
+  assert.ok(Math.abs(underlineFill.args[3]-14*0.12)<0.01);
+
+  style.value="strike";
+  color.value="blue";
+  select(selection("Riscado",[{left:50,top:70,width:100,height:14}]));
+  el("save-excerpt").click();
+  await settle();
+  const savedStrike=storage[STORAGE_KEY][1][2];
+  assert.equal(savedStrike.style,"strike");
+  assert.equal(savedStrike.color,"blue");
+  const strikeFill=ctx.fills.at(-1);
+  assert.equal(strikeFill.style,"rgba(39, 116, 224, 0.9)");
+  assert.ok(Math.abs(strikeFill.args[1]-(70+(14-14*0.12)/2))<0.01);
+
+  style.value="invalido";
+  color.value="invalido";
+  select(selection("Inválido"));
+  el("save-excerpt").click();
+  await settle();
+  const savedFallback=storage[STORAGE_KEY][1][3];
+  assert.equal(savedFallback.style,"highlight");
+  assert.equal(savedFallback.color,"yellow");
+  assert.equal(ctx.fills.at(-1).style,"rgba(255, 208, 64, 0.42)");
 });
 
 test("página digitalizada, folha extra, erro de leitura e falha ao salvar",async t=>{
@@ -573,6 +804,10 @@ test("fechar a página limpa a camada sem listeners residuais",async t=>{
   w.pdfExcerpt.close();
   assert.equal(layer.querySelectorAll("span").length,0);
   assert.equal(el("save-excerpt").disabled,true);
+  assert.equal(el("copy-excerpt").disabled,true);
+  assert.equal(el("search-excerpt").disabled,true);
+  assert.equal(el("excerpt-style").disabled,true);
+  assert.equal(el("excerpt-color").disabled,true);
   assert.equal(el("excerpt-list").querySelectorAll("button[data-excerpt-id]").length,0);
   el("save-excerpt").click();
   await settle();

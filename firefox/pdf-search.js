@@ -263,6 +263,15 @@
     await showResult(0);
   }
 
+  async function searchText(value) {
+    if (!state.book?.pagesReady || typeof value !== "string") return false;
+    const text = value.trim().slice(0, 2000);
+    if (!text) return false;
+    input.value = text;
+    await runSearch();
+    return true;
+  }
+
   go.onclick = () => { void runSearch(); };
   prev.onclick = () => {
     if (!state.results.length) return;
@@ -292,7 +301,8 @@
   controls();
   globalThis.pdfSearch = {
     connect(callback) { navigate = callback; },
-    sync
+    sync,
+    searchText
   };
   globalThis.SoaaPdfSearch = {normalizeQuery, findTextHits, matchRects, screenItems};
 })();

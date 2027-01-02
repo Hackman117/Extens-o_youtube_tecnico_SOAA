@@ -376,3 +376,385 @@ test("cobre guardas de edição, foco, arraste, desfazer vazio e pintura",async 
   w.pdfText.paint(ctx,500,700);
   storage.extensionDemoEnabled=false;
 });
+
+test("refaz alterações de texto, preserva refazer em falha e limpa em nova edição",async t=>{
+  const {w,el,shelf,book,settle,holdNext,setFailWrite}=await openText(t);
+  const pages=w.SoaaPdfPages;
+  const doc=book(pages.buildPdfPageSequence(1,[]),{key:"pdf-page:redo"});
+  await w.pdfText.open(doc,1);
+  const key="text:pdf-page:redo:1";
+  const layer=el("text-layer");
+  assert.equal(el("text-redo").textContent,"Refazer texto");
+  assert.equal(el("text-redo").disabled,true);
+  el("text-redo").onclick();
+
+  el("add-text").click();
+  await settle();
+  const id=shelf.get(key).items[0].id;
+  let area=layer.querySelector("textarea");
+  area.value="Primeiro";
+  area.dispatchEvent(new w.Event("change",{bubbles:true}));
+  await settle();
+  area=layer.querySelector("textarea");
+  area.value="Segundo";
+  area.dispatchEvent(new w.Event("change",{bubbles:true}));
+  await settle();
+  assert.equal(el("text-redo").disabled,true);
+
+  el("text-undo").click();
+  await settle();
+  assert.equal(shelf.get(key).items[0].text,"Primeiro");
+  assert.equal(el("text-redo").disabled,false);
+  setFailWrite(true);
+  el("text-redo").click();
+  await settle();
+  assert.match(el("text-state").textContent,/Falha ao salvar/);
+  assert.equal(shelf.get(key).items[0].text,"Primeiro");
+  assert.equal(el("text-redo").disabled,false);
+  setFailWrite(false);
+  el("text-redo").click();
+  await settle();
+  assert.equal(shelf.get(key).items[0].text,"Segundo");
+  assert.equal(shelf.get(key).items[0].id,id);
+  assert.equal(el("text-redo").disabled,true);
+
+  el("text-undo").click();
+  await settle();
+  const deferred={};
+  const pending=new Promise(resolve=>{deferred.resolve=resolve;});
+  holdNext(pending);
+  area=layer.querySelector("textarea");
+  area.value="Terceiro";
+  area.dispatchEvent(new w.Event("change",{bubbles:true}));
+  assert.equal(el("text-redo").disabled,true);
+  el("text-redo").onclick();
+  deferred.resolve();
+  await settle();
+  holdNext(null);
+  assert.equal(shelf.get(key).items[0].text,"Terceiro");
+  assert.equal(el("text-redo").disabled,true);
+
+  el("text-undo").click();
+  await settle();
+  assert.equal(shelf.get(key).items[0].text,"Primeiro");
+  el("text-redo").click();
+  await settle();
+  assert.equal(shelf.get(key).items[0].text,"Terceiro");
+  el("delete-text").click();
+  await settle();
+  assert.equal(shelf.get(key).items.length,0);
+  el("text-undo").click();
+  await settle();
+  assert.equal(shelf.get(key).items.length,1);
+  el("text-redo").click();
+  await settle();
+  assert.equal(shelf.get(key).items.length,0);
+  el("text-undo").click();
+  await settle();
+  assert.equal(shelf.get(key).items.length,1);
+  assert.equal(el("text-redo").disabled,false);
+
+  await w.pdfText.open(doc,1);
+  assert.equal(el("text-redo").disabled,true);
+  assert.equal(el("text-undo").disabled,true);
+  assert.equal(shelf.get(key).items[0].text,"Terceiro");
+});
+
+test("varia fonte e alinhamento, normaliza, persiste, pinta e desfaz/refaz",async t=>{
+  const {w,el,shelf,book,settle,setFailWrite}=await openText(t);
+  const pages=w.SoaaPdfPages;
+  const doc=book(pages.buildPdfPageSequence(1,[]),{key:"pdf-page:fonts"});
+  await w.pdfText.open(doc,1);
+  const key="text:pdf-page:fonts:1";
+  const layer=el("text-layer");
+  assert.deepEqual([...el("text-font").options].map(option=>option.value),["sans","serif","mono"]);
+  assert.deepEqual([...el("text-align").options].map(option=>option.value),["left","center","right"]);
+  assert.match(el("text-font").closest("label").textContent,/Fonte/);
+  assert.match(el("text-align").closest("label").textContent,/Alinhamento/);
+  assert.equal(el("text-font").disabled,true);
+  assert.equal(el("text-align").disabled,true);
+
+  el("add-text").click();
+  await settle();
+  el("text-font").value="serif";
+  el("text-font").dispatchEvent(new w.Event("change",{bubbles:true}));
+  await settle();
+  el("text-align").value="center";
+  el("text-align").dispatchEvent(new w.Event("change",{bubbles:true}));
+  await settle();
+  let area=layer.querySelector("textarea");
+  area.value="Título\nLinha 2";
+  area.dispatchEvent(new w.Event("change",{bubbles:true}));
+  await settle();
+  let saved=shelf.get(key).items[0];
+  assert.equal(saved.font,"serif");
+  assert.equal(saved.align,"center");
+  assert.equal(saved.text,"Título\nLinha 2");
+  area=layer.querySelector("textarea");
+  assert.match(area.style.fontFamily,/Georgia/);
+  assert.equal(area.style.textAlign,"center");
+  assert.equal(el("text-font").value,"serif");
+  assert.equal(el("text-align").value,"center");
+
+  const painted=[];
+  const ctx={
+    save(){},restore(){},
+    fillText(text,x,y,max){painted.push({text,x,y,max,font:this.font,align:this.textAlign,color:this.fillStyle});},
+    fillStyle:"",font:"",textAlign:""
+  };
+  w.pdfText.paint(ctx,500,700);
+  assert.equal(painted.length,2);
+  assert.match(painted[0].font,/Georgia/);
+  assert.equal(painted[0].align,"center");
+  assert.equal(painted[0].color,saved.color);
+  assert.ok(Math.abs(painted[0].x-(saved.x+saved.w/2)*500)<1e-6);
+  assert.equal(painted[0].max,saved.w*500);
+  assert.ok(Math.abs(painted[1].y-painted[0].y-21*1.25)<1e-6);
+
+  el("text-font").value="mono";
+  el("text-font").dispatchEvent(new w.Event("change",{bubbles:true}));
+  await settle();
+  el("text-align").value="right";
+  el("text-align").dispatchEvent(new w.Event("change",{bubbles:true}));
+  await settle();
+  saved=shelf.get(key).items[0];
+  assert.equal(saved.font,"mono");
+  assert.equal(saved.align,"right");
+  area=layer.querySelector("textarea");
+  assert.match(area.style.fontFamily,/monospace/);
+  assert.equal(area.style.textAlign,"right");
+  painted.length=0;
+  w.pdfText.paint(ctx,500,700);
+  assert.match(painted[0].font,/monospace/);
+  assert.equal(painted[0].align,"right");
+  assert.ok(Math.abs(painted[0].x-(saved.x+saved.w)*500)<1e-6);
+
+  el("text-undo").click();
+  await settle();
+  assert.equal(shelf.get(key).items[0].font,"mono");
+  assert.equal(shelf.get(key).items[0].align,"center");
+  el("text-undo").click();
+  await settle();
+  assert.equal(shelf.get(key).items[0].font,"serif");
+  assert.equal(shelf.get(key).items[0].align,"center");
+  el("text-redo").click();
+  await settle();
+  assert.equal(shelf.get(key).items[0].font,"mono");
+  assert.equal(shelf.get(key).items[0].align,"center");
+  el("text-redo").click();
+  await settle();
+  assert.equal(shelf.get(key).items[0].font,"mono");
+  assert.equal(shelf.get(key).items[0].align,"right");
+
+  el("text-font").onchange({target:{value:"comic"}});
+  await settle();
+  el("text-align").onchange({target:{value:"justify"}});
+  await settle();
+  saved=shelf.get(key).items[0];
+  assert.equal(saved.font,"sans");
+  assert.equal(saved.align,"left");
+  area=layer.querySelector("textarea");
+  assert.match(area.style.fontFamily,/sans-serif/);
+  assert.equal(area.style.textAlign,"left");
+
+  setFailWrite(true);
+  el("text-font").value="serif";
+  el("text-font").dispatchEvent(new w.Event("change",{bubbles:true}));
+  await settle();
+  assert.match(el("text-state").textContent,/Falha ao salvar/);
+  assert.equal(shelf.get(key).items[0].font,"sans");
+  assert.equal(el("text-font").value,"sans");
+  setFailWrite(false);
+
+  shelf.set("text:pdf-page:font-defaults:1",{items:[
+    {id:"valid",text:"A",x:0.1,y:0.1,w:0.4,size:0.03,color:"#123456",font:"serif",align:"right"},
+    {id:"invalid",text:"B",x:0.1,y:0.2,w:0.4,size:0.03,color:"#123456",font:"comic",align:"justify"},
+    {id:"legacy",text:"C",x:0.1,y:0.3,w:0.4,size:0.03,color:"#123456"}
+  ]});
+  await w.pdfText.open(book(pages.buildPdfPageSequence(1,[]),{key:"pdf-page:font-defaults"}),1);
+  const areas=[...layer.querySelectorAll("textarea")];
+  assert.match(areas[0].style.fontFamily,/Georgia/);
+  assert.equal(areas[0].style.textAlign,"right");
+  assert.match(areas[1].style.fontFamily,/sans-serif/);
+  assert.equal(areas[1].style.textAlign,"left");
+  assert.match(areas[2].style.fontFamily,/sans-serif/);
+  assert.equal(areas[2].style.textAlign,"left");
+  areas[1].value="B2";
+  areas[1].dispatchEvent(new w.Event("change",{bubbles:true}));
+  await settle();
+  const normalized=shelf.get("text:pdf-page:font-defaults:1").items;
+  assert.equal(normalized[0].font,"serif");
+  assert.equal(normalized[0].align,"right");
+  assert.equal(normalized[1].font,"sans");
+  assert.equal(normalized[1].align,"left");
+  assert.equal(normalized[2].font,"sans");
+  assert.equal(normalized[2].align,"left");
+  painted.length=0;
+  w.pdfText.paintItems(ctx,500,700,[
+    {id:"raw",text:"Cru",x:0.1,y:0.1,w:0.4,size:0.03,color:"#123456",font:"comic",align:"justify"}
+  ]);
+  assert.equal(painted.length,1);
+  assert.match(painted[0].font,/sans-serif/);
+  assert.equal(painted[0].align,"left");
+  assert.ok(Math.abs(painted[0].x-0.1*500)<1e-6);
+});
+
+test("traz para frente, envia para trás e fixa caixas de texto protegendo a edição",async t=>{
+  const preload={"text:pdf-page:order:1":{items:[
+    {id:"a",text:"A",x:0.1,y:0.1,w:0.3,size:0.03,color:"#111111",font:"sans",align:"left"},
+    {id:"b",text:"B",x:0.2,y:0.2,w:0.3,size:0.03,color:"#222222",font:"sans",align:"left"},
+    {id:"c",text:"C",x:0.3,y:0.3,w:0.3,size:0.03,color:"#333333",font:"sans",align:"left"}
+  ]}};
+  const {w,el,shelf,book,settle,holdNext,setFailWrite}=await openText(t,{preload});
+  const pages=w.SoaaPdfPages;
+  const layer=el("text-layer");
+  assert.equal(el("text-front").textContent,"Trazer texto para frente");
+  assert.equal(el("text-back").textContent,"Enviar texto para trás");
+  assert.equal(el("text-lock").textContent,"Fixar texto");
+  assert.equal(el("text-lock").getAttribute("aria-pressed"),"false");
+  el("text-front").onclick();
+  el("text-back").onclick();
+  el("text-lock").onclick();
+
+  const doc=book(pages.buildPdfPageSequence(1,[]),{key:"pdf-page:order"});
+  await w.pdfText.open(doc,1);
+  const key="text:pdf-page:order:1";
+  el("edit-text").click();
+  assert.equal(el("text-edit").hidden,false);
+  const ids=()=>Array.from(shelf.get(key).items,item=>item.id);
+  const domIds=()=>[...layer.querySelectorAll(".text-box")].map(box=>box.dataset.textId);
+  assert.deepEqual(ids(),["a","b","c"]);
+  assert.deepEqual(domIds(),["a","b","c"]);
+  assert.equal(el("text-front").disabled,true);
+  assert.equal(el("text-back").disabled,false);
+  assert.equal(el("text-lock").disabled,false);
+
+  el("text-back").click();
+  await settle();
+  assert.deepEqual(ids(),["c","a","b"]);
+  assert.deepEqual(domIds(),["c","a","b"]);
+  assert.equal(el("text-back").disabled,true);
+  assert.equal(el("text-front").disabled,false);
+  el("text-back").onclick();
+  await settle();
+  assert.deepEqual(ids(),["c","a","b"]);
+
+  el("text-front").click();
+  await settle();
+  assert.deepEqual(ids(),["a","b","c"]);
+  assert.equal(el("text-front").disabled,true);
+  assert.equal(el("text-back").disabled,false);
+
+  layer.querySelector('[data-text-id="a"] textarea').dispatchEvent(new w.Event("focusin",{bubbles:true}));
+  assert.equal(el("text-back").disabled,true);
+  assert.equal(el("text-front").disabled,false);
+  el("text-front").click();
+  await settle();
+  assert.deepEqual(ids(),["b","c","a"]);
+  assert.deepEqual(domIds(),["b","c","a"]);
+  assert.equal(el("text-front").disabled,true);
+  assert.equal(el("text-back").disabled,false);
+
+  layer.querySelector('[data-text-id="c"] textarea').dispatchEvent(new w.Event("focusin",{bubbles:true}));
+  assert.equal(el("text-front").disabled,false);
+  assert.equal(el("text-back").disabled,false);
+  layer.querySelector('[data-text-id="a"] textarea').dispatchEvent(new w.Event("focusin",{bubbles:true}));
+
+  el("text-lock").click();
+  await settle();
+  let items=shelf.get(key).items;
+  assert.equal(items.find(item=>item.id==="a").locked,true);
+  assert.equal(items.find(item=>item.id==="b").locked,false);
+  assert.equal(el("text-lock").textContent,"Desafixar texto");
+  assert.equal(el("text-lock").getAttribute("aria-pressed"),"true");
+  assert.equal(el("text-lock").disabled,false);
+  for(const id of ["text-size","text-color","text-width","text-font","text-align","delete-text","text-front","text-back"]) {
+    assert.equal(el(id).disabled,true,id);
+  }
+  let area=layer.querySelector('[data-text-id="a"] textarea');
+  assert.equal(area.readOnly,true);
+  assert.equal(layer.querySelector('[data-text-id="a"]').classList.contains("locked"),true);
+  assert.equal(layer.querySelector('[data-text-id="a"] .text-move').disabled,true);
+
+  const lockedBefore=JSON.stringify(items.map(item=>({id:item.id,text:item.text,x:item.x,y:item.y,w:item.w,size:item.size,color:item.color,font:item.font,align:item.align,locked:item.locked})));
+  area.value="Tentativa";
+  area.dispatchEvent(new w.Event("change",{bubbles:true}));
+  await settle();
+  assert.equal(shelf.get(key).items.find(item=>item.id==="a").text,"A");
+  assert.equal(area.value,"A");
+  el("text-size").onchange({target:{value:"5"}});
+  el("text-width").onchange({target:{value:"60"}});
+  el("text-color").onchange({target:{value:"#ff0000"}});
+  el("text-font").onchange({target:{value:"serif"}});
+  el("text-align").onchange({target:{value:"center"}});
+  el("delete-text").onclick();
+  el("text-front").onclick();
+  el("text-back").onclick();
+  await settle();
+  const lockedHandle=layer.querySelector('[data-text-id="a"] .text-move');
+  layer.onpointerdown({target:lockedHandle,button:0,pointerId:11,clientX:50,clientY:50});
+  layer.onpointermove({pointerId:11,clientX:200,clientY:200});
+  layer.onpointerup({pointerId:11,type:"pointerup"});
+  await settle();
+  assert.equal(JSON.stringify(shelf.get(key).items.map(item=>({id:item.id,text:item.text,x:item.x,y:item.y,w:item.w,size:item.size,color:item.color,font:item.font,align:item.align,locked:item.locked}))),lockedBefore);
+  assert.equal(w.pdfText.canLeave(),true);
+
+  setFailWrite(true);
+  el("text-lock").click();
+  await settle();
+  assert.match(el("text-state").textContent,/Falha ao salvar/);
+  assert.equal(shelf.get(key).items.find(item=>item.id==="a").locked,true);
+  assert.equal(el("text-lock").textContent,"Desafixar texto");
+  setFailWrite(false);
+
+  el("text-lock").click();
+  await settle();
+  items=shelf.get(key).items;
+  assert.equal(items.find(item=>item.id==="a").locked,false);
+  assert.equal(el("text-lock").textContent,"Fixar texto");
+  assert.equal(el("text-lock").getAttribute("aria-pressed"),"false");
+  assert.equal(el("text-size").disabled,false);
+  area=layer.querySelector('[data-text-id="a"] textarea');
+  assert.equal(area.readOnly,false);
+
+  const deferred={};
+  const pending=new Promise(resolve=>{deferred.resolve=resolve;});
+  holdNext(pending);
+  area.value="A2";
+  area.dispatchEvent(new w.Event("change",{bubbles:true}));
+  el("text-front").onclick();
+  el("text-back").onclick();
+  el("text-lock").onclick();
+  assert.equal(w.pdfText.canLeave(),false);
+  deferred.resolve();
+  await settle();
+  holdNext(null);
+  assert.equal(shelf.get(key).items.find(item=>item.id==="a").text,"A2");
+  assert.equal(shelf.get(key).items.find(item=>item.id==="a").locked,false);
+  assert.deepEqual(ids(),["b","c","a"]);
+
+  shelf.set("text:pdf-page:lock-undo:1",{items:[
+    {id:"only",text:"Um",x:0.1,y:0.1,w:0.4,size:0.03,color:"#111111",locked:"sim"}
+  ]});
+  await w.pdfText.open(book(pages.buildPdfPageSequence(1,[]),{key:"pdf-page:lock-undo"}),1);
+  assert.equal(el("text-lock").textContent,"Fixar texto");
+  el("text-lock").click();
+  await settle();
+  assert.equal(shelf.get("text:pdf-page:lock-undo:1").items[0].locked,true);
+  el("text-undo").click();
+  await settle();
+  assert.equal(shelf.get("text:pdf-page:lock-undo:1").items[0].locked,false);
+  assert.equal(el("text-lock").textContent,"Fixar texto");
+  el("text-redo").click();
+  await settle();
+  assert.equal(shelf.get("text:pdf-page:lock-undo:1").items[0].locked,true);
+  assert.equal(el("text-lock").textContent,"Desafixar texto");
+  await w.pdfText.open(book(pages.buildPdfPageSequence(1,[]),{key:"pdf-page:lock-empty"}),1);
+  assert.equal(el("text-lock").disabled,true);
+  el("text-front").onclick();
+  el("text-back").onclick();
+  el("text-lock").onclick();
+  el("text-size").onchange({target:{value:"5"}});
+  el("delete-text").onclick();
+  assert.equal(shelf.has("text:pdf-page:lock-empty:1"),false);
+});

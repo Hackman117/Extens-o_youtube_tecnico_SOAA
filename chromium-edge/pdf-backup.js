@@ -3,6 +3,18 @@
   const BACKUP_TYPE = "soaa-pdf-notebook";
   const BACKUP_VERSION = 1;
   const MAX_BACKUP_BYTES = 100 * 1024 * 1024;
+  const ROTATIONS = [0, 90, 180, 270];
+  const EXCERPT_STYLES = ["highlight", "underline", "strike"];
+  const EXCERPT_COLORS = ["yellow", "green", "pink", "blue"];
+  const normalizeRotation = value => ROTATIONS.includes(value) ? value : 0;
+  const validCrop = value => {
+    const x = value?.x, y = value?.y, w = value?.w, h = value?.h;
+    return [x, y, w, h].every(Number.isFinite) &&
+      [x >= 0, y >= 0, w > 0, h > 0, x + w <= 1 + 1e-9, y + h <= 1 + 1e-9].every(Boolean);
+  };
+  const normalizeCrop = value => validCrop(value)
+    ? {x: value.x, y: value.y, w: value.w, h: value.h}
+    : {x: 0, y: 0, w: 1, h: 1};
   const el = id => document.getElementById(id);
   let busy = false;
   let callbacks = {};
@@ -47,6 +59,7 @@
     if (key === "pdf-notebook:" + hash) return "notebook";
     if (key === "pdf-tool-preferences:" + hash) return "prefs";
     if (key === "pdf-excerpts:" + hash) return "excerpts";
+    if (key === "pdf-rotations:" + hash) return "rotations";
     const inkPrefix = "pdf-ink:" + hash + ":";
     if (key.startsWith(inkPrefix)) {
       const page = key.slice(inkPrefix.length);
@@ -100,7 +113,7 @@
       } catch {
         throw fail("Não foi possível ler uma imagem do caderno.");
       }
-      items.push({ x: item.x, y: item.y, w: item.w, h: item.h, image });
+      items.push({ x: item.x, y: item.y, w: item.w, h: item.h, locked: item.locked === true, rotation: normalizeRotation(item.rotation), crop: normalizeCrop(item.crop), image });
     }
     return { paper, items };
   }
@@ -138,6 +151,8 @@
       /^[1-9]\d*$/.test(page) && Array.isArray(list) && list.every(entry =>
         entry && typeof entry === "object" && !Array.isArray(entry) &&
         typeof entry.id === "string" && typeof entry.text === "string" && Array.isArray(entry.rects) &&
+        (entry.style === undefined || EXCERPT_STYLES.includes(entry.style)) &&
+        (entry.color === undefined || EXCERPT_COLORS.includes(entry.color)) &&
         entry.rects.every(rect => rect && typeof rect === "object" && !Array.isArray(rect) &&
           ["x", "y", "w", "h"].every(name => Number.isFinite(rect[name])))));
   }
@@ -157,6 +172,13 @@
     if (kind === "excerpts") {
       return validateExcerptsData(value) ? ok(value) : bad("Trechos destacados inválidos no backup.");
     }
+    if (kind === "rotations") {
+      if (!value || typeof value !== "object" || Array.isArray(value))
+        return bad("Rotação inválida no backup.");
+      const valid = Object.entries(value).every(([page, rotation]) =>
+        /^[1-9]\d*$/.test(page) && (rotation === 90 || rotation === 180 || rotation === 270));
+      return valid ? ok(value) : bad("Rotação inválida no backup.");
+    }
     return Array.isArray(value) ? ok(value) : bad("Tinta inválida no backup.");
   }
 
@@ -173,6 +195,9 @@
     for (const item of value.items) {
       if (!item || typeof item !== "object" || Array.isArray(item) ||
           typeof item.image !== "string" ||
+          (item.locked !== undefined && typeof item.locked !== "boolean") ||
+          (item.rotation !== undefined && !ROTATIONS.includes(item.rotation)) ||
+          (item.crop !== undefined && !validCrop(item.crop)) ||
           !["x", "y", "w", "h"].every(name => Number.isFinite(item[name])))
         return bad("Imagem inválida no backup.");
       let blob;
@@ -181,7 +206,7 @@
       } catch {
         return bad("Imagem corrompida no backup.");
       }
-      items.push({ x: item.x, y: item.y, w: item.w, h: item.h, blob });
+      items.push({ x: item.x, y: item.y, w: item.w, h: item.h, locked: item.locked === true, rotation: normalizeRotation(item.rotation), crop: normalizeCrop(item.crop), blob });
     }
     return ok({ paper, items });
   }

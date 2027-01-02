@@ -358,6 +358,38 @@ test("ignora erro de busca substituída",async t=>{
   assert.deepEqual(navigated,[1]);
 });
 
+test("busca pelo texto selecionado reaproveita o campo e limita o termo",async t=>{
+  const {w,el,navigated}=await openSearch(t);
+  const input=el("pdf-search-input");
+  assert.equal(await w.pdfSearch.searchText("Ação"),false);
+  assert.equal(input.value,"");
+
+  const book={
+    key:"pdf-page:selection",
+    pagesReady:true,
+    sequence:[{kind:"pdf",page:1},{kind:"pdf",page:2}],
+    doc:{
+      numPages:2,
+      getPage:async page=>({getTextContent:async()=>pageContent(page===1?["Ação","boa"]:["Outra"])})
+    }
+  };
+  const viewport={scale:1,convertToViewportPoint:(x,y)=>[x,y]};
+  const page1=await book.doc.getPage(1);
+  await w.pdfSearch.sync(book,1,page1,viewport);
+  for(const invalid of [null,undefined,42,"   "]){
+    assert.equal(await w.pdfSearch.searchText(invalid),false);
+    assert.equal(input.value,"");
+  }
+  assert.equal(await w.pdfSearch.searchText("  Ação  "),true);
+  assert.equal(input.value,"Ação");
+  assert.match(el("search-status").textContent,/1 ocorrência/);
+  assert.deepEqual(navigated,[1]);
+
+  assert.equal(await w.pdfSearch.searchText("x".repeat(2001)),true);
+  assert.equal(input.value.length,2000);
+  assert.match(el("search-status").textContent,/Nenhuma ocorrência/);
+});
+
 test("camada de destaques da busca é transparente e não cobre o PDF", () => {
   const { JSDOM } = require("jsdom");
   const read = file => fs.readFileSync(path.join(__dirname, "..", file), "utf8");

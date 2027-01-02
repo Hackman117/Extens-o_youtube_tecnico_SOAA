@@ -2,15 +2,28 @@
 
 (() => {
   const el = id => document.getElementById(id);
+  const rotationApi = globalThis.SoaaPdfRotation;
   const layer = el("pdf-text-layer");
   const highlights = el("excerpt-layer");
   const ctx = highlights.getContext("2d");
   const save = el("save-excerpt");
+  const copy = el("copy-excerpt");
+  const search = el("search-excerpt");
+  const styleSelect = el("excerpt-style");
+  const colorSelect = el("excerpt-color");
   const state = el("excerpt-state");
   const list = el("excerpt-list");
   const MAX_EXCERPTS = 50;
   const MAX_TEXT = 2000;
   const MAX_RECTS = 100;
+  const STYLES = ["highlight", "underline", "strike"];
+  const COLORS = ["yellow", "green", "pink", "blue"];
+  const PALETTE = {
+    yellow: {highlight: "rgba(255, 208, 64, 0.42)", line: "rgba(217, 169, 30, 0.9)"},
+    green: {highlight: "rgba(92, 200, 120, 0.42)", line: "rgba(46, 155, 78, 0.9)"},
+    pink: {highlight: "rgba(255, 120, 170, 0.42)", line: "rgba(224, 72, 132, 0.9)"},
+    blue: {highlight: "rgba(86, 156, 240, 0.42)", line: "rgba(39, 116, 224, 0.9)"}
+  };
   const PROMPT = "Selecione um texto no PDF para destacar.";
   const SCANNED = "Esta página não tem texto selecionável. PDFs digitalizados podem exigir OCR.";
   const demoPages = new Map();
@@ -19,6 +32,8 @@
 
   const clamp01 = value => Math.max(0, Math.min(1, value));
   const message = text => { state.textContent = text; };
+  const normalizeStyle = value => STYLES.includes(value) ? value : "highlight";
+  const normalizeColor = value => COLORS.includes(value) ? value : "yellow";
 
   function normalizeRect(value) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -46,7 +61,11 @@
         ? entry.rects.map(normalizeRect).filter(Boolean).slice(0, MAX_RECTS)
         : [];
       seen.add(id);
-      result.push({id, text, rects});
+      result.push({
+        id, text, rects,
+        style: normalizeStyle(entry.style),
+        color: normalizeColor(entry.color)
+      });
       if (result.length === MAX_EXCERPTS) break;
     }
     return result;
@@ -64,18 +83,43 @@
   }
 
   function controls() {
-    save.disabled = !ready || busy || !hasText;
+    const disabled = !ready || busy || !hasText;
+    save.disabled = disabled;
+    copy.disabled = disabled;
+    search.disabled = disabled;
+    styleSelect.disabled = disabled;
+    colorSelect.disabled = disabled;
+  }
+
+  function paintExcerpts(target, width, height, list) {
+    if (!Array.isArray(list)) return;
+    for (const entry of list) {
+      if (!entry || typeof entry !== "object") continue;
+      const style = normalizeStyle(entry.style);
+      const palette = PALETTE[normalizeColor(entry.color)];
+      const rects = Array.isArray(entry.rects) ? entry.rects : [];
+      for (const rect of rects) {
+        if (!rect || typeof rect !== "object") continue;
+        const x = rect.x * width;
+        const y = rect.y * height;
+        const w = rect.w * width;
+        const h = rect.h * height;
+        if (style === "highlight") {
+          target.fillStyle = palette.highlight;
+          target.fillRect(x, y, w, h);
+        } else {
+          const thickness = h * 0.12;
+          const lineY = style === "underline" ? y + h - thickness : y + (h - thickness) / 2;
+          target.fillStyle = palette.line;
+          target.fillRect(x, lineY, w, thickness);
+        }
+      }
+    }
   }
 
   function paintHighlights() {
     ctx.clearRect(0, 0, highlights.width, highlights.height);
-    ctx.fillStyle = "rgba(255, 208, 64, 0.42)";
-    for (const entry of excerpts) {
-      for (const rect of entry.rects) {
-        ctx.fillRect(rect.x * highlights.width, rect.y * highlights.height,
-          rect.w * highlights.width, rect.h * highlights.height);
-      }
-    }
+    paintExcerpts(ctx, highlights.width, highlights.height, excerpts);
   }
 
   function renderList() {
@@ -84,6 +128,8 @@
     for (const entry of excerpts) {
       const row = document.createElement("article");
       row.className = "excerpt-item";
+      row.dataset.style = entry.style;
+      row.dataset.color = entry.color;
       const text = document.createElement("p");
       text.textContent = entry.text;
       const remove = document.createElement("button");
@@ -118,12 +164,16 @@
 
   function collectRects(range) {
     const box = layer.getBoundingClientRect();
-    return Array.from(range.getClientRects()).map(rect => normalizeRect({
-      x: (rect.left - box.left) / box.width,
-      y: (rect.top - box.top) / box.height,
-      w: rect.width / box.width,
-      h: rect.height / box.height
-    })).filter(Boolean).slice(0, MAX_RECTS);
+    const rotation = rotationApi ? rotationApi.currentRotation() : 0;
+    return Array.from(range.getClientRects()).map(rect => {
+      if (rotation) return normalizeRect(rotationApi.clientRectToLocal(box, rotation, rect));
+      return normalizeRect({
+        x: (rect.left - box.left) / box.width,
+        y: (rect.top - box.top) / box.height,
+        w: rect.width / box.width,
+        h: rect.height / box.height
+      });
+    }).filter(Boolean).slice(0, MAX_RECTS);
   }
 
   function selectedSelection() {
@@ -166,13 +216,56 @@
     }
   }
 
+  async function copySelection() {
+    if (!ready || busy) return;
+    if (!hasText) return message(SCANNED);
+    const selected = selectedSelection();
+    if (!selected) return message("Selecione um texto no PDF para copiar.");
+    const token = revision;
+    let copied = false;
+    try {
+      const clipboard = navigator.clipboard;
+      if (clipboard && typeof clipboard.writeText === "function") {
+        await clipboard.writeText(selected.text);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+    if (token !== revision) return;
+    message(copied ? "Texto selecionado copiado." : "Não foi possível copiar o texto selecionado.");
+  }
+
+  async function searchSelection() {
+    if (!ready || busy) return;
+    if (!hasText) return message(SCANNED);
+    const selected = selectedSelection();
+    if (!selected) return message("Selecione um texto no PDF para buscar.");
+    const token = revision;
+    let found = false;
+    try {
+      const searchApi = globalThis.pdfSearch;
+      if (typeof searchApi.searchText === "function") found = await searchApi.searchText(selected.text);
+    } catch {
+      found = false;
+    }
+    if (token !== revision) return;
+    message(found ? "Busca iniciada com o texto selecionado." : "Não foi possível buscar o texto selecionado.");
+  }
+
   async function capture() {
     if (!ready || busy) return;
     if (!hasText) return message(SCANNED);
     const selected = selectedSelection();
     if (!selected) return message(PROMPT);
     if (excerpts.length >= MAX_EXCERPTS) return message("Limite de " + MAX_EXCERPTS + " trechos por página.");
-    const excerpt = {id: crypto.randomUUID(), text: selected.text, rects: collectRects(selected.range)};
+    const excerpt = {
+      id: crypto.randomUUID(),
+      text: selected.text,
+      rects: collectRects(selected.range),
+      style: normalizeStyle(styleSelect.value),
+      color: normalizeColor(colorSelect.value)
+    };
     const success = demo ? "Trecho destacado só nesta sessão." : "Trecho destacado e salvo neste navegador.";
     await commit([...excerpts, excerpt], success,
       "Não foi possível salvar o destaque. O trecho continua selecionado; tente novamente.");
@@ -259,6 +352,8 @@
   }
 
   save.onclick = () => { void capture(); };
+  copy.onclick = () => { void copySelection(); };
+  search.onclick = () => { void searchSelection(); };
   list.onclick = event => {
     const button = event.target.closest("[data-excerpt-id]");
     if (!button) return;
@@ -266,6 +361,6 @@
   };
 
   controls();
-  globalThis.SoaaPdfExcerpts = Object.freeze({normalizeExcerpts, normalizeExcerptsData});
+  globalThis.SoaaPdfExcerpts = Object.freeze({normalizeExcerpts, normalizeExcerptsData, paintExcerpts});
   globalThis.pdfExcerpt = {open, close};
 })();

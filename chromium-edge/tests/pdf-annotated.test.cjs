@@ -38,7 +38,9 @@ async function openAnnotated(t,{storage={},shelf=new Map(),toBlobNull=false}={})
   }}};
   w.createImageBitmap=async blob=>{
     calls.bitmaps++;
-    return calls.bitmaps%2===1?{blob,close(){calls.closed++;}}:{blob};
+    return calls.bitmaps%2===1
+      ?{blob,width:blob?.width,height:blob?.height,close(){calls.closed++;}}
+      :{blob,width:blob?.width,height:blob?.height};
   };
   const originalCreate=w.document.createElement.bind(w.document);
   w.document.createElement=function(tag,...args){
@@ -55,9 +57,11 @@ async function openAnnotated(t,{storage={},shelf=new Map(),toBlobNull=false}={})
         clearRect(...args){ops.push(["clearRect",...args]);},
         fillRect(...args){ops.push(["fillRect",ctx.fillStyle,...args]);},
         drawImage(...args){ops.push(["drawImage",...args]);},
-        fillText(...args){ops.push(["fillText",ctx.fillStyle,ctx.font,...args]);},
+        fillText(...args){ops.push(["fillText",ctx.fillStyle,ctx.font,...args,ctx.textAlign]);},
         save(){ops.push(["save"]);},
         restore(){ops.push(["restore"]);},
+        translate(...args){ops.push(["translate",...args]);},
+        rotate(...args){ops.push(["rotate",...args]);},
         beginPath(){ops.push(["beginPath"]);},
         moveTo(...args){ops.push(["moveTo",...args]);},
         lineTo(...args){ops.push(["lineTo",...args]);},
@@ -139,11 +143,11 @@ test("exporta páginas na ordem do caderno com papel, imagens, texto, destaques 
   ];
   const shelf=new Map([
     ["media:"+BOOK_KEY+":inicio",{paper:"grid",items:[
-      {x:0.1,y:0.2,w:0.3,h:0.4,blob:{name:"img1"}},
-      {x:0.5,y:0.1,w:0.2,h:0.2,blob:{name:"img2"}}
+      {x:0.1,y:0.2,w:0.3,h:0.4,rotation:180,blob:{name:"img1"}},
+      {x:0.5,y:0.1,w:0.2,h:0.2,rotation:90,blob:{name:"img2"}}
     ]}],
     ["text:"+BOOK_KEY+":inicio",{items:[
-      {id:"t1",text:"Título\nLinha 2",x:0.1,y:0.1,w:0.5,size:0.04,color:"#112233"}
+      {id:"t1",text:"Título\nLinha 2",x:0.1,y:0.1,w:0.5,size:0.04,color:"#112233",font:"serif",align:"center"}
     ]}],
     ["media:"+BOOK_KEY+":1",{paper:"grid",items:[{x:0,y:0,w:1,h:1,blob:{name:"img3"}}]}],
     ["text:"+BOOK_KEY+":1",{items:[
@@ -154,7 +158,12 @@ test("exporta páginas na ordem do caderno com papel, imagens, texto, destaques 
   const storage={
     ["pdf-excerpts:"+HASH]:{
       1:[],
-      2:[{id:"e1",text:"trecho",rects:[{x:0.1,y:0.2,w:0.3,h:0.4}]}]
+      2:[
+        {id:"e1",text:"trecho",rects:[{x:0.1,y:0.2,w:0.3,h:0.4}]},
+        {id:"e2",text:"sublinhado",style:"underline",color:"green",rects:[{x:0.1,y:0.5,w:0.2,h:0.1}]},
+        {id:"e3",text:"riscado",style:"strike",color:"blue",rects:[{x:0.4,y:0.5,w:0.2,h:0.1}]},
+        {id:"e4",text:"inválido",style:"marker",color:"purple",rects:[{x:0.7,y:0.6,w:0.1,h:0.1}]}
+      ]
     },
     ["pdf-ink:"+HASH+":1"]:[{mode:"pen",color:"#d23b52",width:0.006,points:[[100,100],[200,200]]}],
     ["pdf-answer-ink:"+BOOK_KEY+":inicio"]:[{mode:"highlighter",color:"#ffcc00",width:0.04,points:[[10,10],[20,20]]}]
@@ -201,15 +210,37 @@ test("exporta páginas na ordem do caderno com papel, imagens, texto, destaques 
   assert.ok(grid.some(op=>op[4]===1),"papel quadriculado deve ter linhas verticais");
   assert.ok(start.__ops.some(op=>op[0]==="fillText"&&op[1]==="#112233"&&op[3]==="Título"));
   assert.ok(start.__ops.some(op=>op[0]==="fillText"&&op[3]==="Linha 2"));
+  const titleOp=start.__ops.find(op=>op[0]==="fillText"&&op[3]==="Título");
+  assert.match(titleOp[2],/Georgia/);
+  assert.equal(titleOp[7],"center");
+  assert.ok(Math.abs(titleOp[4]-0.35*1000)<1e-6);
   assert.equal(start.__ops.filter(op=>op[0]==="drawImage"&&op[1]!==startInk).length,2);
+  assert.ok(start.__ops.some(op=>op[0]==="rotate"&&op[1]===Math.PI/2));
+  assert.ok(start.__ops.some(op=>op[0]==="rotate"&&op[1]===Math.PI));
+  assert.ok(start.__ops.some(op=>op[0]==="drawImage"&&op[1]?.blob?.name==="img2"&&op.length===6&&op[2]<0));
   assert.ok(startInk.__ops.some(op=>op[0]==="stroke"&&op[1]==="#ffcc00"));
   assert.ok(start.__ops.some(op=>op[0]==="drawImage"&&op[1]===startInk&&op[2]===0&&op[3]===0));
 
   assert.ok(physical.__ops.some(op=>op[0]==="fillRect"&&
     op[1]==="rgba(255, 208, 64, 0.42)"&&op[2]===100&&op[3]===280&&op[4]===300&&op[5]===560),
   "destaque deve ser pintado na posição proporcional");
+  const underline=physical.__ops.find(op=>op[0]==="fillRect"&&op[1]==="rgba(46, 155, 78, 0.9)");
+  assert.ok(underline,"sublinhado verde deve ser pintado");
+  assert.ok(Math.abs(underline[2]-100)<1e-6&&Math.abs(underline[3]-823.2)<1e-6);
+  assert.ok(Math.abs(underline[4]-200)<1e-6&&Math.abs(underline[5]-16.8)<1e-6);
+  const strike=physical.__ops.find(op=>op[0]==="fillRect"&&op[1]==="rgba(39, 116, 224, 0.9)");
+  assert.ok(strike,"riscado azul deve ser pintado");
+  assert.ok(Math.abs(strike[2]-400)<1e-6&&Math.abs(strike[3]-761.6)<1e-6);
+  assert.ok(Math.abs(strike[4]-200)<1e-6&&Math.abs(strike[5]-16.8)<1e-6);
+  assert.ok(physical.__ops.some(op=>op[0]==="fillRect"&&
+    op[1]==="rgba(255, 208, 64, 0.42)"&&op[2]===700&&op[3]===840&&op[4]===100&&op[5]===140),
+  "estilo e cor inválidos devem voltar ao destaque amarelo");
   assert.equal(fills(physical,"#cad8eb").length,0,"papel só se aplica a folhas extras");
-  assert.ok(physical.__ops.some(op=>op[0]==="fillText"&&op[1]==="#334455"&&op[3]==="Nota física"));
+  const physicalTextOp=physical.__ops.find(op=>op[0]==="fillText"&&op[1]==="#334455"&&op[3]==="Nota física");
+  assert.ok(physicalTextOp);
+  assert.match(physicalTextOp[2],/sans-serif/);
+  assert.equal(physicalTextOp[7],"left");
+  assert.ok(Math.abs(physicalTextOp[4]-0.2*calls.rendered[0].width)<1e-6);
   assert.ok(physical.__ops.some(op=>op[0]==="drawImage"&&op[1]===physicalInk));
   assert.ok(physicalInk.__ops.some(op=>op[0]==="stroke"&&op[1]==="#d23b52"));
   assert.ok(physical.__ops.some(op=>op[0]==="drawImage"&&op[1]?.blob?.name==="img3"));
@@ -218,6 +249,44 @@ test("exporta páginas na ordem do caderno com papel, imagens, texto, destaques 
   assert.ok(lineFills.length>0);
   assert.ok(lineFills.every(op=>op[2]===0&&op[4]===1000&&op[5]===1),"papel pautado deve ter só linhas horizontais");
   assert.ok(last.__ops.every(op=>op[0]==="fillRect"&&op[1]==="#fff"));
+});
+
+test("pinta imagens recortadas e giradas na exportação e ignora recortes inválidos",async t=>{
+  const shelf=new Map([["media:"+BOOK_KEY+":corte",{paper:"plain",items:[
+    {x:0.1,y:0.1,w:0.4,h:0.5,crop:{x:0.25,y:0.5,w:0.5,h:0.25},blob:{name:"recortada",width:200,height:100}},
+    {x:0.5,y:0.1,w:0.2,h:0.3,rotation:90,crop:{x:0.1,y:0.2,w:0.4,h:0.5},blob:{name:"girada",width:100,height:200}},
+    {x:0.2,y:0.4,w:0.2,h:0.2,crop:{x:0,y:0,w:2,h:1},blob:{name:"invalida"}},
+    {x:0.3,y:0.4,w:0.2,h:0.2,blob:{name:"antiga"}}
+  ]}]]);
+  const {w,el,calls,created,docFor,settle}=await openAnnotated(t,{shelf});
+  const book={key:BOOK_KEY,pagesReady:true,demo:false,meta:{title:"Livro.pdf"},
+    sequence:[{kind:"answer",id:"corte",afterPage:0,title:"Corte"}],doc:docFor({1:[500,700]})};
+  w.pdfAnnotated.connect({getBook:()=>book,hasUnsavedInk:()=>false,save:async()=>"folder"});
+  el("export-pdf").click();
+  await settle();
+  assert.match(el("export-pdf-state").textContent,/pasta de destino/);
+  assert.equal(created.length,1);
+  const ops=created[0].__ops;
+  const images=ops.filter(op=>op[0]==="drawImage");
+  const byName=name=>images.find(op=>op[1]?.blob?.name===name);
+
+  const cropped=byName("recortada");
+  assert.equal(cropped.length,10);
+  assert.ok(Math.abs(cropped[2]-50)<1e-9&&Math.abs(cropped[3]-50)<1e-9);
+  assert.ok(Math.abs(cropped[4]-100)<1e-9&&Math.abs(cropped[5]-25)<1e-9);
+  assert.ok(Math.abs(cropped[6]-100)<1e-9&&Math.abs(cropped[7]-140)<1e-9);
+  assert.ok(Math.abs(cropped[8]-400)<1e-9&&Math.abs(cropped[9]-700)<1e-9);
+
+  const rotated=byName("girada");
+  assert.equal(rotated.length,10);
+  assert.ok(Math.abs(rotated[2]-10)<1e-9&&Math.abs(rotated[3]-40)<1e-9);
+  assert.ok(Math.abs(rotated[4]-40)<1e-9&&Math.abs(rotated[5]-100)<1e-9);
+  assert.ok(Math.abs(rotated[6]+210)<1e-9&&Math.abs(rotated[7]+100)<1e-9);
+  assert.ok(Math.abs(rotated[8]-420)<1e-9&&Math.abs(rotated[9]-200)<1e-9);
+
+  assert.equal(byName("invalida").length,6);
+  assert.equal(byName("antiga").length,6);
+  assert.ok(ops.some(op=>op[0]==="rotate"&&op[1]===Math.PI/2));
 });
 
 test("trata ausência de PDF, tinta não salva, modo demo e limite de páginas",async t=>{

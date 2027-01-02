@@ -2,24 +2,48 @@
 
 (() => {
   const el = id => document.getElementById(id);
+  const rotationApi = globalThis.SoaaPdfRotation;
   const layer = el("text-layer");
   const LIMIT = 20;
   const MAX_LEN = 2000;
   const MIN_SIZE = 0.015;
   const MAX_SIZE = 0.12;
   const DEFAULT_COLOR = "#302742";
+  const DEFAULT_FONT = "sans";
+  const DEFAULT_ALIGN = "left";
+  const FONTS = {
+    sans: '"Segoe UI",system-ui,sans-serif',
+    serif: 'Georgia,"Times New Roman",serif',
+    mono: '"Cascadia Mono",Consolas,"Courier New",monospace'
+  };
+  const ALIGNMENTS = ["left", "center", "right"];
   const demoPages = new Map();
   const history = [];
+  const redo = [];
   let key, demo, ready = false, busy = false, editing = false, selected = null, items = [], drag = null;
 
   const message = text => { el("text-state").textContent = text; };
   const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
   const snapshot = () => ({items: items.map(item => ({...item}))});
   const selectedItem = () => items.find(item => item.id === selected);
-  const stageHeight = () => el("page-stage").clientHeight || el("sheet").clientHeight || el("sheet").height || 700;
+  const stageHeight = () => el("page-content").clientHeight || el("sheet").clientHeight || el("sheet").height || 700;
+
+  function pointerPoint(event, rect) {
+    const rotation = rotationApi ? rotationApi.currentRotation() : 0;
+    if (!rotation) return {x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height};
+    return rotationApi.clientToLocal(rect, rotation, event.clientX, event.clientY);
+  }
 
   function validColor(value) {
     return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : DEFAULT_COLOR;
+  }
+
+  function validFont(value) {
+    return typeof value === "string" && Object.hasOwn(FONTS, value) ? value : DEFAULT_FONT;
+  }
+
+  function validAlign(value) {
+    return ALIGNMENTS.includes(value) ? value : DEFAULT_ALIGN;
   }
 
   function normalizeTextItems(raw) {
@@ -39,7 +63,10 @@
         id,
         text: String(entry.text ?? "").slice(0, MAX_LEN),
         x, y, w, size,
-        color: validColor(entry.color)
+        color: validColor(entry.color),
+        font: validFont(entry.font),
+        align: validAlign(entry.align),
+        locked: entry.locked === true
       });
       if (result.length === LIMIT) break;
     }
@@ -52,7 +79,7 @@
     const height = stageHeight();
     for (const item of items) {
       const box = document.createElement("div");
-      box.className = "text-box" + (item.id === selected ? " selected" : "");
+      box.className = "text-box" + (item.id === selected ? " selected" : "") + (item.locked ? " locked" : "");
       box.dataset.textId = item.id;
       box.style.left = item.x * 100 + "%";
       box.style.top = item.y * 100 + "%";
@@ -63,14 +90,18 @@
       handle.textContent = "⋮⋮";
       handle.title = "Arraste para mover o texto";
       handle.setAttribute("aria-label", "Mover caixa de texto");
+      handle.disabled = item.locked;
       const area = document.createElement("textarea");
       area.maxLength = MAX_LEN;
       area.placeholder = "Digite aqui…";
       area.setAttribute("aria-label", "Texto livre da página");
       area.value = item.text;
+      area.readOnly = item.locked;
       area.rows = Math.max(2, item.text.split(/\r?\n/).length);
       area.style.fontSize = Math.max(10, Math.round(item.size * height)) + "px";
       area.style.color = item.color;
+      area.style.fontFamily = FONTS[item.font];
+      area.style.textAlign = item.align;
       box.append(handle, area);
       layer.append(box);
     }
@@ -83,14 +114,24 @@
     el("edit-text").setAttribute("aria-pressed", String(editing));
     el("text-edit").hidden = !editing;
     const item = selectedItem();
-    for (const id of ["text-size", "text-color", "text-width", "delete-text"]) {
-      el(id).disabled = disabled || !item;
+    const locked = !!item?.locked;
+    for (const id of ["text-size", "text-color", "text-width", "text-font", "text-align", "delete-text"]) {
+      el(id).disabled = disabled || !item || locked;
     }
+    const index = item ? items.indexOf(item) : -1;
+    el("text-front").disabled = disabled || !item || locked || index === items.length - 1;
+    el("text-back").disabled = disabled || !item || locked || index === 0;
+    el("text-lock").disabled = disabled || !item;
+    el("text-lock").textContent = locked ? "Desafixar texto" : "Fixar texto";
+    el("text-lock").setAttribute("aria-pressed", String(locked));
     el("text-undo").disabled = disabled || !history.length;
+    el("text-redo").disabled = disabled || !redo.length;
     if (item) {
       el("text-size").value = String(Number((item.size * 100).toFixed(1)));
       el("text-color").value = item.color;
       el("text-width").value = String(Math.round(item.w * 100));
+      el("text-font").value = item.font;
+      el("text-align").value = item.align;
     }
   }
 
@@ -102,18 +143,22 @@
     controls();
   }
 
-  async function persist(before, undo = false) {
+  async function persist(before, action) {
     busy = true;
     controls();
     message("Salvando…");
     try {
-      const data = {items: items.map(({id, text, x, y, w, size, color}) => ({id, text, x, y, w, size, color}))};
+      const data = {items: items.map(({id, text, x, y, w, size, color, font, align, locked}) => ({id, text, x, y, w, size, color, font, align, locked}))};
       const state = await browser.storage.local.get("extensionDemoEnabled");
       if (!!state.extensionDemoEnabled !== demo) throw Error("Modo alterado");
       if (demo) demoPages.set(key, data);
       else await pdfShelf.put(key, data);
-      if (undo) history.pop();
-      else {
+      if (action === "undo") {
+        history.pop();
+        redo.push(before);
+      } else {
+        if (action === "redo") redo.pop();
+        else redo.length = 0;
         history.push(before);
         if (history.length > 8) history.shift();
       }
@@ -134,6 +179,7 @@
     editing = false;
     selected = null;
     history.length = 0;
+    redo.length = 0;
     items = [];
     layer.replaceChildren();
     controls();
@@ -173,7 +219,10 @@
       y: Math.min(0.12 + (index % 5) * 0.08, 0.72),
       w: 0.4,
       size: 0.03,
-      color: DEFAULT_COLOR
+      color: DEFAULT_COLOR,
+      font: DEFAULT_FONT,
+      align: DEFAULT_ALIGN,
+      locked: false
     });
     selected = id;
     editing = true;
@@ -210,26 +259,34 @@
     const box = area.closest(".text-box");
     const item = items.find(entry => entry.id === box?.dataset.textId);
     if (!item) return;
+    if (item.locked) {
+      area.value = item.text;
+      return;
+    }
     const before = snapshot();
     item.text = area.value.slice(0, MAX_LEN);
     if (area.value.length > MAX_LEN) area.value = item.text;
     void persist(before);
   });
 
-  for (const id of ["text-size", "text-color", "text-width"]) {
+  for (const id of ["text-size", "text-color", "text-width", "text-font", "text-align"]) {
     el(id).onchange = event => {
       const item = selectedItem();
-      if (!item || busy) return;
+      if (!item || item.locked || busy) return;
       const before = snapshot();
       if (id === "text-size") {
         const value = Number(event.target.value);
         item.size = Number.isFinite(value) ? clamp(value / 100, MIN_SIZE, MAX_SIZE) : item.size;
       } else if (id === "text-color") {
         item.color = validColor(event.target.value);
-      } else {
+      } else if (id === "text-width") {
         const value = Number(event.target.value);
         item.w = Number.isFinite(value) ? clamp(value / 100, 0.1, 0.9) : item.w;
         item.x = clamp(item.x, 0, 1 - item.w);
+      } else if (id === "text-font") {
+        item.font = validFont(event.target.value);
+      } else {
+        item.align = validAlign(event.target.value);
       }
       render();
       controls();
@@ -239,11 +296,39 @@
 
   el("delete-text").onclick = () => {
     const item = selectedItem();
-    if (!item || busy) return;
+    if (!item || item.locked || busy) return;
     const before = snapshot();
     items = items.filter(entry => entry.id !== item.id);
     selected = items.at(-1)?.id || null;
     if (!items.length) editing = false;
+    render();
+    controls();
+    void persist(before);
+  };
+
+  function moveText(direction) {
+    if (!ready || busy) return;
+    const item = selectedItem();
+    if (!item || item.locked) return;
+    const from = items.indexOf(item);
+    const to = direction === "front" ? items.length - 1 : 0;
+    if (from === to) return;
+    const before = snapshot();
+    items.splice(from, 1);
+    items.splice(to, 0, item);
+    render();
+    controls();
+    void persist(before);
+  }
+
+  el("text-front").onclick = () => moveText("front");
+  el("text-back").onclick = () => moveText("back");
+  el("text-lock").onclick = () => {
+    if (!ready || busy) return;
+    const item = selectedItem();
+    if (!item) return;
+    const before = snapshot();
+    item.locked = !item.locked;
     render();
     controls();
     void persist(before);
@@ -258,7 +343,18 @@
     if (!items.length) editing = false;
     render();
     controls();
-    void persist(before, true);
+    void persist(before, "undo");
+  };
+
+  el("text-redo").onclick = () => {
+    if (!redo.length || busy) return;
+    const before = snapshot();
+    items = normalizeTextItems(redo.at(-1).items);
+    selected = items.at(-1)?.id || null;
+    if (!items.length) editing = false;
+    render();
+    controls();
+    void persist(before, "redo");
   };
 
   layer.onpointerdown = event => {
@@ -266,13 +362,14 @@
     if (!handle || !editing || busy || drag || event.button !== 0) return;
     const box = handle.closest(".text-box");
     const item = items.find(entry => entry.id === box?.dataset.textId);
-    if (!item) return;
+    if (!item || item.locked) return;
     selected = item.id;
     const rect = layer.getBoundingClientRect();
+    const point = pointerPoint(event, rect);
     drag = {
       id: event.pointerId,
-      x: (event.clientX - rect.left) / rect.width - item.x,
-      y: (event.clientY - rect.top) / rect.height - item.y,
+      x: point.x - item.x,
+      y: point.y - item.y,
       before: snapshot()
     };
     layer.setPointerCapture?.(event.pointerId);
@@ -284,10 +381,9 @@
     if (!drag || event.pointerId !== drag.id) return;
     const item = selectedItem();
     const rect = layer.getBoundingClientRect();
-    const x = (event.clientX - rect.left) / rect.width;
-    const y = (event.clientY - rect.top) / rect.height;
-    item.x = clamp(x - drag.x, 0, 1 - item.w);
-    item.y = clamp(y - drag.y, 0, 1);
+    const point = pointerPoint(event, rect);
+    item.x = clamp(point.x - drag.x, 0, 1 - item.w);
+    item.y = clamp(point.y - drag.y, 0, 1);
     const box = layer.querySelector(`[data-text-id="${item.id}"]`);
     if (box) {
       box.style.left = item.x * 100 + "%";
@@ -313,12 +409,15 @@
   function paintItems(out, width, height, raw) {
     for (const item of normalizeTextItems(raw)) {
       const font = Math.max(10, Math.round(item.size * height));
+      const x = item.align === "center" ? item.x + item.w / 2
+        : item.align === "right" ? item.x + item.w : item.x;
       out.save();
-      out.font = `${font}px "Segoe UI",system-ui,sans-serif`;
+      out.font = `${font}px ${FONTS[item.font]}`;
       out.fillStyle = item.color;
+      out.textAlign = item.align;
       let y = item.y * height + font;
       for (const line of item.text.split(/\r?\n/)) {
-        out.fillText(line, item.x * width, y, item.w * width);
+        out.fillText(line, x * width, y, item.w * width);
         y += font * 1.25;
       }
       out.restore();

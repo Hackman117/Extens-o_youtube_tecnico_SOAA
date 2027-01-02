@@ -1,6 +1,7 @@
 "use strict";
 
 (() => {
+  const rotationApi = globalThis.SoaaPdfRotation;
   const PAGE_HEIGHT = 72;
   const MAX_WIDTH = 120;
   const EXTRA_WIDTH = 51;
@@ -31,12 +32,45 @@
     if (paper === "grid") for (let x = step; x < width; x += step) ctx.fillRect(x, 0, 1, height);
   }
 
+  function validCrop(value) {
+    const x = value?.x, y = value?.y, w = value?.w, h = value?.h;
+    return [x, y, w, h].every(Number.isFinite) &&
+      [x >= 0, y >= 0, w > 0, h > 0, x + w <= 1 + 1e-9, y + h <= 1 + 1e-9].every(Boolean);
+  }
+
+  function normalizeCrop(value) {
+    return validCrop(value)
+      ? {x: value.x, y: value.y, w: value.w, h: value.h}
+      : {x: 0, y: 0, w: 1, h: 1};
+  }
+
+  function cropSource(bitmap, crop) {
+    return [crop.x * bitmap.width, crop.y * bitmap.height, crop.w * bitmap.width, crop.h * bitmap.height];
+  }
+
   async function paintImages(ctx, width, height, media) {
     for (const item of media.items) {
       let bitmap;
       try {
         bitmap = await createImageBitmap(item.blob);
-        ctx.drawImage(bitmap, item.x * width, item.y * height, item.w * width, item.h * height);
+        const itemX = item.x * width, itemY = item.y * height, itemW = item.w * width, itemH = item.h * height;
+        const rotation = [0, 90, 180, 270].includes(item.rotation) ? item.rotation : 0;
+        const crop = normalizeCrop(item.crop);
+        const cropped = crop.x + crop.y + (1 - crop.w) + (1 - crop.h) > 1e-9;
+        const source = cropSource(bitmap, crop);
+        if (!rotation) {
+          if (cropped) ctx.drawImage(bitmap, ...source, itemX, itemY, itemW, itemH);
+          else ctx.drawImage(bitmap, itemX, itemY, itemW, itemH);
+        } else {
+          ctx.save();
+          ctx.translate(itemX + itemW / 2, itemY + itemH / 2);
+          ctx.rotate(rotation * Math.PI / 180);
+          const swapped = rotation % 180 !== 0;
+          const dw = swapped ? itemH : itemW, dh = swapped ? itemW : itemH;
+          if (cropped) ctx.drawImage(bitmap, ...source, -dw / 2, -dh / 2, dw, dh);
+          else ctx.drawImage(bitmap, -dw / 2, -dh / 2, dw, dh);
+          ctx.restore();
+        }
       } catch {
         // Uma imagem inválida não impede a miniatura das demais.
       } finally {
@@ -49,12 +83,23 @@
     let pdfPage;
     try {
       pdfPage = await book.doc.getPage(row.page);
+      const rotation = rotationApi ? rotationApi.pageRotation(book.rotations, row.page) : 0;
+      const swapped = rotation % 180 !== 0;
       const base = pdfPage.getViewport({scale: 1});
-      const scale = Math.min(PAGE_HEIGHT / base.height, MAX_WIDTH / base.width);
+      const visualWidth = swapped ? base.height : base.width;
+      const visualHeight = swapped ? base.width : base.height;
+      const scale = Math.min(PAGE_HEIGHT / visualHeight, MAX_WIDTH / visualWidth);
       const viewport = pdfPage.getViewport({scale});
-      canvas.width = Math.max(1, Math.round(viewport.width));
-      canvas.height = Math.max(1, Math.round(viewport.height));
-      await pdfPage.render({canvas, canvasContext: canvas.getContext("2d"), viewport}).promise;
+      const target = rotation ? document.createElement("canvas") : canvas;
+      target.width = Math.max(1, Math.round(viewport.width));
+      target.height = Math.max(1, Math.round(viewport.height));
+      await pdfPage.render({canvas: target, canvasContext: target.getContext("2d"), viewport}).promise;
+      if (rotation) {
+        const rotated = rotationApi.rotateCanvas(target, rotation);
+        canvas.width = rotated.width;
+        canvas.height = rotated.height;
+        canvas.getContext("2d").drawImage(rotated, 0, 0);
+      }
     } finally {
       if (pdfPage) pdfPage.cleanup();
     }

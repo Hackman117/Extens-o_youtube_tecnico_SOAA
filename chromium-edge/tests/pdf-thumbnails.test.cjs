@@ -35,6 +35,7 @@ async function openThumbnails(t,{intersectionObserver=undefined}={}){
         drawImage(...args){calls.drawImage.push({canvas,args});ops.push(["drawImage",...args]);},
         fillText(...args){ops.push(["fillText",ctx.fillStyle,ctx.font,...args]);},
         save(){ops.push(["save"]);},restore(){ops.push(["restore"]);},
+        translate(...args){ops.push(["translate",...args]);},rotate(...args){ops.push(["rotate",...args]);},
         beginPath(){},moveTo(){},lineTo(){},stroke(){}
       };
       this.__ctx=ctx;
@@ -54,7 +55,7 @@ async function openThumbnails(t,{intersectionObserver=undefined}={}){
   w.createImageBitmap=async blob=>{
     calls.bitmaps.push(blob);
     if(bitmapFailure||blob?.bad)throw Error("imagem inválida");
-    return {blob,close(){calls.closed.push(blob);}};
+    return {blob,width:blob?.width,height:blob?.height,close(){calls.closed.push(blob);}};
   };
   w.pdfText={paintItems:(ctx,width,height,items)=>calls.text.push({ctx,width,height,items})};
   w.SoaaPdfInk={drawPdfInk:(canvas,strokes)=>{
@@ -106,6 +107,8 @@ test("renderiza miniaturas das páginas físicas e folhas extras na ordem do cad
   ];
   shelf.set("media:"+BOOK_KEY+":inicio",{paper:"grid",items:[
     {x:0.1,y:0.2,w:0.3,h:0.4,blob:{name:"ok"}},
+    {x:0.4,y:0.1,w:0.2,h:0.3,rotation:90,blob:{name:"girada"}},
+    {x:0.7,y:0.1,w:0.2,h:0.2,rotation:180,blob:{name:"invertida"}},
     {x:0.5,y:0.1,w:0.2,h:0.2,blob:{name:"ruim",bad:true}}
   ]});
   shelf.set("text:"+BOOK_KEY+":inicio",{items:[{id:"t1",text:"Título",x:0.1,y:0.1,w:0.5,size:0.04,color:"#112233"}]});
@@ -145,11 +148,16 @@ test("renderiza miniaturas das páginas físicas e folhas extras na ordem do cad
   assert.equal(calls.ink.length,1);
   assert.deepEqual(calls.ink[0].strokes,storage["pdf-answer-ink:"+BOOK_KEY+":inicio"]);
   assert.ok(calls.drawImage.some(entry=>entry.canvas===start&&entry.args[0]?.blob?.name==="ok"));
+  assert.ok(calls.drawImage.some(entry=>entry.canvas===start&&entry.args[0]?.blob?.name==="girada"&&entry.args.length===5&&entry.args[1]<0));
+  const rotationStart=start.__ops.findIndex(op=>op[0]==="rotate");
+  assert.ok(rotationStart>0&&start.__ops[rotationStart][1]===Math.PI/2);
+  assert.ok(start.__ops.some(op=>op[0]==="rotate"&&op[1]===Math.PI));
+  assert.ok(start.__ops.slice(0,rotationStart).some(op=>op[0]==="save"));
   assert.ok(!calls.drawImage.some(entry=>entry.args[0]?.blob?.name==="ruim"),"imagem inválida deve ser ignorada");
-  assert.equal(calls.bitmaps.length,2,"deve tentar as duas imagens");
+  assert.equal(calls.bitmaps.length,4,"deve tentar as quatro imagens");
   assert.ok(start.__ops.some(op=>op[0]==="drawImage"&&op[1]===calls.ink[0].canvas),
     "tinta da folha extra deve ser composta na miniatura");
-  assert.deepEqual(calls.closed.map(blob=>blob.name),["ok"]);
+  assert.deepEqual(calls.closed.map(blob=>blob.name),["ok","girada","invertida"]);
   assert.ok(calls.bitmaps.some(blob=>blob?.name==="ruim"));
   assert.ok(calls.shelf.includes("media:"+BOOK_KEY+":inicio"));
   assert.ok(calls.shelf.includes("text:"+BOOK_KEY+":linhas"),"folha sem mídia ainda consulta texto");
@@ -171,6 +179,40 @@ test("renderiza miniaturas das páginas físicas e folhas extras na ordem do cad
   assert.deepEqual(calls.cleaned,[1,2]);
   assert.equal(w.pdfThumbnails.sync(book,list),undefined);
   assert.equal(buttons[0].querySelectorAll(".page-thumb").length,1,"sincronizar de novo não deve duplicar miniaturas");
+});
+
+test("desenha o recorte persistido das figuras, inclusive giradas, e ignora recortes inválidos",async t=>{
+  const {w,calls,shelf,makeList,docFor,settle}=await openThumbnails(t);
+  shelf.set("media:"+BOOK_KEY+":corte",{paper:"plain",items:[
+    {x:0,y:0,w:0.5,h:0.5,crop:{x:0.25,y:0.5,w:0.5,h:0.25},blob:{name:"recortada",width:200,height:100}},
+    {x:0.5,y:0.1,w:0.2,h:0.3,rotation:90,crop:{x:0.1,y:0.2,w:0.4,h:0.5},blob:{name:"girada",width:100,height:200}},
+    {x:0.2,y:0.4,w:0.2,h:0.2,crop:{x:0.8,y:0,w:0.5,h:1},blob:{name:"invalida"}},
+    {x:0.3,y:0.4,w:0.2,h:0.2,blob:{name:"antiga"}}
+  ]});
+  const book={key:BOOK_KEY,sequence:[{kind:"answer",id:"corte",afterPage:0}],doc:docFor({})};
+  const list=makeList([1]);
+  w.pdfThumbnails.sync(book,list);
+  await settle();
+  const thumb=list.querySelector(".page-thumb");
+  const entries=calls.drawImage.filter(entry=>entry.canvas===thumb);
+  const byName=name=>entries.find(entry=>entry.args[0]?.blob?.name===name);
+
+  const cropped=byName("recortada");
+  assert.equal(cropped.args.length,9);
+  assert.ok(Math.abs(cropped.args[1]-50)<1e-9&&Math.abs(cropped.args[2]-50)<1e-9);
+  assert.ok(Math.abs(cropped.args[3]-100)<1e-9&&Math.abs(cropped.args[4]-25)<1e-9);
+  assert.ok(Math.abs(cropped.args[5]-0)<1e-9&&Math.abs(cropped.args[6]-0)<1e-9);
+  assert.ok(Math.abs(cropped.args[7]-25.5)<1e-9&&Math.abs(cropped.args[8]-36)<1e-9);
+
+  const rotated=byName("girada");
+  assert.equal(rotated.args.length,9);
+  assert.ok(Math.abs(rotated.args[1]-10)<1e-9&&Math.abs(rotated.args[2]-40)<1e-9);
+  assert.ok(Math.abs(rotated.args[3]-40)<1e-9&&Math.abs(rotated.args[4]-100)<1e-9);
+  assert.ok(Math.abs(rotated.args[5]+10.8)<1e-9&&Math.abs(rotated.args[6]+5.1)<1e-9);
+  assert.ok(Math.abs(rotated.args[7]-21.6)<1e-9&&Math.abs(rotated.args[8]-10.2)<1e-9);
+
+  assert.equal(byName("invalida").args.length,5);
+  assert.equal(byName("antiga").args.length,5);
 });
 
 test("marca erro em página ausente ou falha de renderização e limpa a página obtida",async t=>{

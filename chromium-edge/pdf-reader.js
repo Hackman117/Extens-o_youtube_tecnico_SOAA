@@ -4,6 +4,8 @@ import "./pdf-tool-settings.js";
 GlobalWorkerOptions.workerSrc = browser.runtime.getURL("pdf-worker.js");
 const ink = globalThis.SoaaPdfInk;
 const toolSettings = globalThis.SoaaPdfToolSettings;
+const rotationApi = globalThis.SoaaPdfRotation;
+const demoRotations = new Map();
 const el = id => document.getElementById(id);
 const status = text => { el("status").textContent = text; };
 let book, current = 0, pending = false;
@@ -70,8 +72,32 @@ function controls(locked) {
   el("sheet-title-box").hidden = !answer;
   el("sheet-title").disabled = locked || !answer;
   el("restore-page").disabled = !canSheets || !removedSheets.has(book.key);
+  refreshRotationControls();
   globalThis.pdfBackup?.refresh?.();
   globalThis.pdfAnnotated?.refresh?.(locked);
+}
+
+function refreshRotationControls() {
+  const row = book?.sequence?.[current - 1];
+  const extra = !!row?.id;
+  const physical = !!row && !extra && !!row.page;
+  const locked = pending || !physical || !book?.pagesReady || !rotationApi;
+  const rotation = physical && rotationApi ? rotationApi.pageRotation(book.rotations, row.page) : 0;
+  el("rotate-page").disabled = locked;
+  el("reset-rotation").disabled = locked || rotation === 0;
+  el("rotation-state").textContent = extra ? "Folhas extras não têm rotação."
+    : physical ? "Rotação: " + rotation + "°/360°"
+    : "Abra um PDF para girar páginas.";
+}
+
+function applyRotation(row, rotation, canvas) {
+  const value = row.id ? 0 : rotation;
+  const swapped = value % 180 !== 0;
+  const displayWidth = parseFloat(canvas.style.width);
+  const stage = el("page-stage");
+  stage.dataset.rotation = String(value);
+  stage.style.width = (swapped ? displayWidth * canvas.height / canvas.width : displayWidth) + "px";
+  stage.style.setProperty("--ratio", swapped ? canvas.height / canvas.width : canvas.width / canvas.height);
 }
 
 function sheetOrigin(row) {
@@ -104,6 +130,16 @@ function paintInk() {
 function inkPoint(event) {
   const canvas = el("ink-overlay");
   const rect = canvas.getBoundingClientRect();
+  if (rotationApi) {
+    const rotation = rotationApi.currentRotation();
+    if (rotation) {
+      const point = rotationApi.clientToLocal(rect, rotation, event.clientX, event.clientY);
+      return [
+        Math.max(0, Math.min(1000, Math.round(point.x * 1000))),
+        Math.max(0, Math.min(1000, Math.round(point.y * 1000)))
+      ];
+    }
+  }
   const width = rect.width || canvas.width || 1;
   const height = rect.height || canvas.height || 1;
   return [
@@ -288,6 +324,49 @@ function save() {
   }).catch(() => report("Não foi possível salvar a página neste navegador. Tente marcar a leitura novamente."));
 }
 
+async function loadRotations(item) {
+  if (!rotationApi) return {};
+  if (item.demo) return rotationApi.normalizeRotations(demoRotations.get(item.key));
+  try {
+    const key = rotationApi.storageKey(item.key.slice(9));
+    const stored = await browser.storage.local.get(key);
+    return rotationApi.normalizeRotations(stored[key]);
+  } catch {
+    return {};
+  }
+}
+
+async function changeRotation(nextRotation) {
+  if (!book?.pagesReady || pending) return;
+  if (activeStroke || inkDirty) return status("Salve a anotação antes de girar a página.");
+  const item = book;
+  const row = item.sequence[current - 1];
+  if (row.id) return;
+  const previous = rotationApi.pageRotation(item.rotations, row.page);
+  const next = nextRotation === undefined ? (previous + 90) % 360 : nextRotation;
+  const rotations = {...item.rotations};
+  if (next) rotations[row.page] = next;
+  else delete rotations[row.page];
+  const normalized = rotationApi.normalizeRotations(rotations);
+  controls(true);
+  try {
+    const data = await browser.storage.local.get("extensionDemoEnabled");
+    if (!!data.extensionDemoEnabled !== item.demo) return status("O modo de estudo mudou. Reabra o documento.");
+    if (item.demo) demoRotations.set(item.key, normalized);
+    else {
+      const key = rotationApi.storageKey(item.key.slice(9));
+      await browser.storage.local.set({[key]: normalized});
+    }
+    if (book !== item) return;
+    item.rotations = normalized;
+    applyRotation(row, next, el("sheet"));
+    globalThis.pdfNotebook?.refresh?.(item);
+    status(next ? "Página girada para " + next + "°." : "Rotação da página removida.");
+  } catch {
+    status("Não foi possível salvar a rotação da página. Verifique o armazenamento local.");
+  } finally { controls(false); }
+}
+
 async function show(page, record=true, confirmed=false) {
   if (!book || pending) return;
   if (!Number.isInteger(page) || page < 1 || page > book.sequence.length) {
@@ -323,9 +402,9 @@ async function show(page, record=true, confirmed=false) {
     await globalThis.pdfExcerpt?.open?.(item, page, pdfPage, viewport);
     pdfPage.cleanup();
     el("sheet").replaceWith(canvas);
+    const rotation = source.id || !rotationApi ? 0 : rotationApi.pageRotation(item.rotations, source.page);
     el("page-stage").hidden = false;
-    el("page-stage").style.setProperty("--ratio",canvas.width / canvas.height);
-    el("page-stage").style.width = canvas.style.width;
+    applyRotation(source, rotation, canvas);
     el("ink-overlay").width = canvas.width;
     el("ink-overlay").height = canvas.height;
     el("ink-overlay").classList.toggle("active", inkEnabled);
@@ -366,6 +445,7 @@ async function reloadAfterRestore() {
   }
   el("page").max = el("progress").max = el("total").textContent = item.sequence.length;
   const stored = await browser.storage.local.get(item.key);
+  item.rotations = await loadRotations(item);
   const indexed = globalThis.SoaaPdfPages.sequenceIndexForPdfPage(item.sequence, stored[item.key]);
   const target = indexed || Math.min(current, item.sequence.length);
   controls(false);
@@ -387,7 +467,7 @@ async function openPdf(buffer, name, url, initial) {
   const saved = stored[key];
   const previous = book;
   const sourceUrl = url || "file:///SOAA/"+hash+"/"+encodeURIComponent(name);
-  book = {key,doc,saved,meta:{sourceUrl,url:sourceUrl,fileHash:"sha256:"+hash,title:name,fileName:name,totalPages:doc.numPages}};
+  book = {key,doc,saved,rotations:{},meta:{sourceUrl,url:sourceUrl,fileHash:"sha256:"+hash,title:name,fileName:name,totalPages:doc.numPages}};
   book.demoInk = {};
   book.sequence = Array.from({length:doc.numPages},(_,i)=>({kind:"pdf",page:i+1}));
   if (globalThis.SoaaPdfPages) {
@@ -402,6 +482,7 @@ async function openPdf(buffer, name, url, initial) {
       book.pagesReady = true;
     } catch { book.pagesReady = false; }
   }
+  book.rotations = await loadRotations(book);
   current = 0;
   if (previous) destroyDocument(previous.doc);
   el("page-stage").hidden = true;
@@ -574,6 +655,8 @@ el("page").onkeydown = event => {
 };
 el("prev").onclick = () => show(current-1);
 el("next").onclick = () => show(current+1);
+el("rotate-page").onclick = () => { void changeRotation(); };
+el("reset-rotation").onclick = () => { void changeRotation(0); };
 el("mark").onclick = () => el("page").valueAsNumber === current ? save() : show(el("page").valueAsNumber);
 el("ink-toggle").onclick = () => {
   inkEnabled = !inkEnabled;
